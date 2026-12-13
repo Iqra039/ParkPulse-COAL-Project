@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PARKPULSE — Twin Cities Multi-Mall Smart Parking OS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-obsidian: #080a0f; --bg-surface: #11151e; --bg-elevated: #171c28;
+      --bg-asphalt: #151922; --bg-lane: #0d1017; --border: rgba(212, 175, 55, 0.2);
+      --border-subtle: rgba(255, 255, 255, 0.08); --gold: #d4af37; --gold-bright: #f3d078;
+      --gold-glow: rgba(212, 175, 55, 0.28); --text-main: #f8fafc; --text-muted: #94a3b8;
+      --emerald: #10b981; --emerald-bg: rgba(16, 185, 129, 0.12); --crimson: #f43f5e;
+      --crimson-bg: rgba(244, 63, 94, 0.14); --amber: #f59e0b; --cyan: #06b6d4;
+    }
+    [data-theme="light"] {
+      --bg-obsidian: #f1f5f9; --bg-surface: #ffffff; --bg-elevated: #e2e8f0;
+      --bg-asphalt: #cbd5e1; --bg-lane: #94a3b8; --border: rgba(180, 134, 11, 0.3);
+      --border-subtle: rgba(15, 23, 42, 0.12); --gold: #b4860b; --gold-bright: #8a6405;
+      --gold-glow: rgba(180, 134, 11, 0.22); --text-main: #0f172a; --text-muted: #475569;
+    }
+    [data-theme="light"] .topbar { background: rgba(255, 255, 255, 0.94); }
+    [data-theme="light"] input, [data-theme="light"] select, [data-theme="light"] .nav-tabs,
+    [data-theme="light"] .clock-chip, [data-theme="light"] .floor-tabs, [data-theme="light"] .feed-item,
+    [data-theme="light"] th, [data-theme="light"] .loc-bar { background: #f8fafc; color: #0f172a; }
+    [data-theme="light"] .plaza-deck { border-color: #94a3b8; box-shadow: inset 0 0 25px rgba(15, 23, 42, 0.12); }
+    [data-theme="light"] .lobby-wing { background: #e2e8f0; }
+    [data-theme="light"] .bay { border-color: rgba(15, 23, 42, 0.28); }
+    [data-theme="light"] .meter-track { background: #e2e8f0; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif; background-color: var(--bg-obsidian);
+      background-image: radial-gradient(circle at 12% 10%, rgba(212, 175, 55, 0.08), transparent 35%),
+                        radial-gradient(circle at 88% 90%, rgba(16, 185, 129, 0.07), transparent 35%);
+      color: var(--text-main); min-height: 100vh; overflow-x: hidden; transition: background-color 0.35s, color 0.35s;
+    }
+
+    /* DUAL LOGIN PORTAL */
+    .login-overlay {
+      position: fixed; inset: 0; z-index: 200;
+      background: radial-gradient(circle at 20% 20%, rgba(212, 175, 55, 0.15), transparent 40%),
+                  radial-gradient(circle at 80% 80%, rgba(6, 182, 212, 0.1), transparent 40%), #06080d;
+      display: grid; place-items: center; padding: 18px; overflow-y: auto;
+      transition: opacity 0.3s, visibility 0.3s;
+    }
+    .login-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .login-box {
+      width: 100%; max-width: 460px; background: rgba(17, 21, 30, 0.95); backdrop-filter: blur(20px);
+      border: 1px solid rgba(212, 175, 55, 0.35); border-radius: 22px; padding: 28px 26px;
+      color: #f8fafc; box-shadow: 0 30px 70px rgba(0, 0, 0, 0.75);
+    }
+    .login-box input, .login-box select { background: #0a0d14; color: #f8fafc; border-color: rgba(255, 255, 255, 0.14); }
+    .login-emblem {
+      width: 52px; height: 52px; margin: 0 auto 10px; border-radius: 14px;
+      background: linear-gradient(135deg, #f3d078, #a17c1a); color: #080a0f;
+      font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 1.55rem;
+      display: grid; place-items: center; box-shadow: 0 8px 24px rgba(212, 175, 55, 0.3);
+    }
+    .login-box h1 { text-align: center; font-size: 1.3rem; font-weight: 800; letter-spacing: 0.08em; color: #f3d078; }
+    .login-box p { text-align: center; font-size: 0.76rem; color: #94a3b8; margin: 4px 0 18px; }
+    .portal-switch {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #0a0d14;
+      padding: 5px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 18px;
+    }
+    .portal-tab {
+      padding: 10px; border: none; border-radius: 8px; background: transparent;
+      color: #94a3b8; font-size: 0.78rem; font-weight: 800; cursor: pointer; transition: all 0.2s;
+    }
+    .portal-tab.active {
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.25), rgba(212, 175, 55, 0.1));
+      color: #f3d078; border: 1px solid rgba(212, 175, 55, 0.45);
+    }
+    .portal-form { display: none; }
+    .portal-form.active { display: block; }
+    .login-err { color: #fb7185; font-size: 0.74rem; font-weight: 700; text-align: center; margin-bottom: 10px; min-height: 18px; }
+    .login-hint {
+      margin-top: 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.67rem;
+      color: #94a3b8; background: rgba(255, 255, 255, 0.03); padding: 9px;
+      border-radius: 9px; line-height: 1.5; border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    /* MAIN SHELL */
+    .app-container { display: none; flex-direction: column; min-height: 100vh; }
+    .app-container.active { display: flex; }
+    .topbar {
+      background: rgba(17, 21, 30, 0.94); backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border); padding: 10px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; position: sticky; top: 0; z-index: 40;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #f3d078, #a17c1a); color: #080a0f;
+      font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 1.2rem; display: grid; place-items: center;
+    }
+    .brand h2 { font-size: 0.98rem; font-weight: 800; letter-spacing: 0.07em; color: var(--gold-bright); }
+    .brand-sub { font-size: 0.69rem; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 8px var(--emerald); animation: pulse 1.6s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.25); } }
+
+    .loc-bar {
+      display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+      background: #0a0d14; padding: 5px 9px; border-radius: 10px; border: 1px solid var(--border);
+    }
+    .loc-bar select { width: auto; padding: 5px 8px; font-size: 0.74rem; font-weight: 700; border-radius: 7px; background: var(--bg-elevated); }
+    .loc-locked { font-size: 0.7rem; font-weight: 700; color: var(--cyan); padding: 4px 8px; border-radius: 6px; background: rgba(6, 182, 212, 0.12); }
+
+    .nav-tabs { display: flex; flex-wrap: wrap; gap: 4px; background: #0a0d14; padding: 4px; border-radius: 10px; border: 1px solid var(--border-subtle); }
+    .nav-tab { padding: 7px 10px; border-radius: 7px; border: none; background: transparent; color: var(--text-muted); font-size: 0.73rem; font-weight: 700; cursor: pointer; }
+    .nav-tab.active { background: linear-gradient(135deg, rgba(212, 175, 55, 0.24), rgba(212, 175, 55, 0.08)); color: var(--gold-bright); border: 1px solid rgba(212, 175, 55, 0.45); }
+    .nav-tab.hidden-role { display: none; }
+
+    .header-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .clock-chip { font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 700; padding: 6px 9px; border-radius: 8px; background: #0a0d14; border: 1px solid var(--border); color: var(--gold-bright); }
+    .btn-mini { padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-main); font-size: 0.71rem; font-weight: 600; cursor: pointer; }
+    .btn-mini:hover { border-color: var(--gold); color: var(--gold-bright); }
+    .btn-gold { width: 100%; padding: 11px; border: none; border-radius: 10px; background: linear-gradient(135deg, #f3d078, #b88c1e); color: #080a0f; font-weight: 800; font-size: 0.83rem; letter-spacing: 0.04em; cursor: pointer; box-shadow: 0 5px 18px var(--gold-glow); }
+    .btn-crimson { width: 100%; padding: 9px; border-radius: 9px; border: 1px solid rgba(244, 63, 94, 0.45); background: var(--crimson-bg); color: var(--crimson); font-weight: 700; font-size: 0.79rem; cursor: pointer; }
+    .btn-crimson:hover { background: var(--crimson); color: #fff; }
+    .btn-sms { padding: 5px 9px; border-radius: 7px; border: 1px solid rgba(6, 182, 212, 0.45); background: rgba(6, 182, 212, 0.12); color: var(--cyan); font-weight: 700; font-size: 0.71rem; cursor: pointer; }
+    .btn-sms:hover { background: var(--cyan); color: #080a0f; }
+
+    .operator-pill { display: flex; align-items: center; gap: 7px; padding: 4px 8px 4px 5px; border-radius: 99px; background: rgba(148, 163, 184, 0.1); border: 1px solid var(--border-subtle); font-size: 0.71rem; }
+    .avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--gold); color: #080a0f; font-weight: 800; font-size: 0.7rem; display: grid; place-items: center; }
+
+    /* KPI & WORKSPACE */
+    .kpi-bar { max-width: 1600px; width: 100%; margin: 12px auto 0; padding: 0 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .kpi-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 13px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; }
+    .kpi-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 2px; }
+    .kpi-val { font-family: 'JetBrains Mono', monospace; font-size: 1.22rem; font-weight: 800; }
+    .kpi-tag { font-size: 0.64rem; font-weight: 700; padding: 4px 7px; border-radius: 7px; }
+
+    .view-section { display: none; max-width: 1600px; width: 100%; margin: 12px auto 26px; padding: 0 18px; flex: 1; }
+    .view-section.active { display: block; }
+    .floor-layout { display: grid; grid-template-columns: 345px 1fr; gap: 14px; }
+    @media (max-width: 1120px) { .floor-layout { grid-template-columns: 1fr; } }
+
+    .panel { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 15px; padding: 14px; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
+    .panel-title { font-size: 0.77rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gold-bright); }
+
+    .plate-preview-box { background: linear-gradient(180deg, #fff 0%, #e2e8f0 100%); color: #0f172a; border: 3px solid #1e293b; border-radius: 9px; padding: 6px 12px; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+    .plate-badge { background: #15803d; color: #fff; font-size: 0.6rem; font-weight: 800; padding: 4px 6px; border-radius: 4px; }
+    .plate-num-live { font-family: 'JetBrains Mono', monospace; font-size: 1.15rem; font-weight: 800; letter-spacing: 0.14em; flex: 1; text-align: center; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .field { margin-bottom: 8px; }
+    .field label { display: block; font-size: 0.68rem; color: var(--text-muted); margin-bottom: 4px; font-weight: 600; }
+    input, select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-subtle); background: #0a0d14; color: var(--text-main); font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; outline: none; }
+    input:focus, select:focus { border-color: var(--gold); }
+
+    /* DECK */
+    .deck-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .floor-tabs { display: flex; gap: 5px; background: #0a0d14; padding: 4px; border-radius: 9px; border: 1px solid var(--border-subtle); }
+    .floor-tab { padding: 7px 12px; border-radius: 7px; border: none; background: transparent; color: var(--text-muted); font-size: 0.75rem; font-weight: 700; cursor: pointer; }
+    .floor-tab.active { background: var(--gold); color: #fff; }
+    .plaza-deck { background: var(--bg-asphalt); border: 2px solid #242b3b; border-radius: 13px; padding: 12px; display: grid; grid-template-columns: 1fr 140px; gap: 11px; box-shadow: inset 0 0 38px rgba(0, 0, 0, 0.52); }
+    @media (max-width: 900px) { .plaza-deck { grid-template-columns: 1fr; } }
+    .bay-row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+    .driving-lane { background: var(--bg-lane); border-top: 2px dashed rgba(212, 175, 55, 0.35); border-bottom: 2px dashed rgba(212, 175, 55, 0.35); border-radius: 6px; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; margin: 7px 0; }
+    .lane-arrows { font-family: 'JetBrains Mono', monospace; color: rgba(255, 255, 255, 0.22); letter-spacing: 13px; font-weight: 800; font-size: 0.8rem; user-select: none; }
+    .gate-unit { display: flex; align-items: center; gap: 7px; }
+    .gate-pill { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; font-weight: 800; padding: 3px 7px; border-radius: 4px; background: rgba(212, 175, 55, 0.2); color: #f3d078; border: 1px solid rgba(212, 175, 55, 0.45); }
+    .boom-arm { width: 34px; height: 6px; border-radius: 3px; background: repeating-linear-gradient(45deg, #f43f5e, #f43f5e 6px, #fff 6px, #fff 12px); transform-origin: left center; transition: transform 0.35s; }
+    .boom-arm.open { transform: rotate(-68deg); background: repeating-linear-gradient(45deg, #10b981, #10b981 6px, #fff 6px, #fff 12px); }
+
+    .bay { height: 86px; border-left: 2px solid rgba(255,255,255,0.22); border-right: 2px solid rgba(255,255,255,0.22); border-top: 2px solid rgba(255,255,255,0.22); border-radius: 6px 6px 0 0; padding: 4px 3px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; cursor: pointer; position: relative; transition: transform 0.16s; }
+    .bay.facing-up { border-top: none; border-bottom: 2px solid rgba(255,255,255,0.22); border-radius: 0 0 6px 6px; }
+    .bay.free { background: rgba(16, 185, 129, 0.08); }
+    .bay.free:hover { background: rgba(16, 185, 129, 0.2); transform: scale(1.04); z-index: 3; }
+    .bay.occupied { background: rgba(244, 63, 94, 0.14); }
+    .bay.occupied:hover { background: rgba(244, 63, 94, 0.26); transform: scale(1.04); z-index: 3; }
+    .bay.overstay { background: rgba(245, 158, 11, 0.22); border-color: var(--amber); animation: overstayPulse 1.5s infinite; }
+    .bay.violated { background: rgba(244, 63, 94, 0.3); border-color: #ff2a5f !important; animation: violPulse 1.1s infinite; }
+    @keyframes overstayPulse { 0%, 100% { box-shadow: 0 0 0 transparent; } 50% { box-shadow: 0 0 14px rgba(245, 158, 11, 0.65); } }
+    @keyframes violPulse { 0%, 100% { box-shadow: 0 0 0 transparent; } 50% { box-shadow: 0 0 18px rgba(244, 63, 94, 0.9); } }
+    .viol-flag { position: absolute; top: -6px; right: -5px; background: #e11d48; color: #fff; font-size: 0.6rem; font-weight: 800; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; z-index: 4; }
+    .bay.found { outline: 3px solid var(--gold); box-shadow: 0 0 22px var(--gold-glow); transform: scale(1.08); z-index: 6; }
+    .led { width: 7px; height: 7px; border-radius: 50%; }
+    .bay.free .led { background: var(--emerald); box-shadow: 0 0 7px var(--emerald); }
+    .bay.occupied .led { background: var(--crimson); box-shadow: 0 0 7px var(--crimson); }
+    .bay.overstay .led { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .bay-id { font-family: 'JetBrains Mono', monospace; font-size: 0.61rem; font-weight: 700; color: var(--text-muted); }
+    .bay-plate { font-family: 'JetBrains Mono', monospace; font-size: 0.54rem; font-weight: 800; background: #080a0f; color: #fff; padding: 1px 4px; border-radius: 3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .lobby-wing { background: #0f141e; border: 1px solid rgba(212, 175, 55, 0.28); border-radius: 10px; padding: 7px; display: flex; flex-direction: column; gap: 7px; }
+    .lift-badge { background: linear-gradient(135deg, rgba(212, 175, 55, 0.2), rgba(212, 175, 55, 0.05)); border: 1px solid rgba(212, 175, 55, 0.4); border-radius: 8px; padding: 6px 4px; text-align: center; font-size: 0.63rem; font-weight: 800; color: var(--gold-bright); }
+    .priority-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; flex: 1; }
+    .priority-grid .bay { height: 72px; border: 1.5px dashed rgba(212, 175, 55, 0.45); border-radius: 6px; }
+
+    /* TABLES, ANALYTICS & MODALS */
+    .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--bg-surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.77rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border-subtle); }
+    th { background: #0c0f17; color: var(--gold-bright); font-size: 0.67rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    tr:hover td { background: rgba(148, 163, 184, 0.06); }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .badge { font-size: 0.65rem; font-weight: 700; padding: 3px 8px; border-radius: 99px; display: inline-block; }
+
+    .analytics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    .meter-row { margin-bottom: 10px; }
+    .meter-top { display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 4px; }
+    .meter-track { height: 8px; background: #0a0d14; border-radius: 99px; overflow: hidden; }
+    .meter-fill { height: 100%; border-radius: 99px; transition: width 0.35s; }
+    .feed-list { max-height: 130px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+    .feed-item { font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; padding: 6px 8px; background: #0a0d14; border-radius: 6px; border-left: 3px solid var(--gold); color: var(--text-main); }
+    .feed-item.in { border-left-color: var(--emerald); } .feed-item.out { border-left-color: var(--cyan); } .feed-item.viol { border-left-color: var(--crimson); }
+
+    .modal-bg { position: fixed; inset: 0; background: rgba(4, 6, 12, 0.82); backdrop-filter: blur(6px); display: none; place-items: center; z-index: 150; padding: 16px; }
+    .modal-bg.show { display: grid; }
+    .inspector-card { width: 100%; max-width: 430px; background: var(--bg-surface); border: 1px solid rgba(212, 175, 55, 0.4); border-radius: 18px; padding: 20px; max-height: 92vh; overflow-y: auto; }
+    .info-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border-subtle); font-size: 0.78rem; }
+    .viol-box { margin-top: 12px; padding: 11px; border-radius: 11px; background: rgba(244, 63, 94, 0.08); border: 1px dashed rgba(244, 63, 94, 0.45); }
+    .phone-frame { width: 100%; max-width: 340px; background: #0f172a; border: 5px solid #334155; border-radius: 30px; padding: 16px; color: #f8fafc; }
+    .phone-notch { width: 88px; height: 15px; background: #020617; border-radius: 99px; margin: 0 auto 12px; }
+    .sms-header { text-align: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 9px; margin-bottom: 12px; }
+    .sms-bubble { background: #1e293b; border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 15px 15px 15px 4px; padding: 13px; font-size: 0.76rem; line-height: 1.5; color: #e2e8f0; margin-bottom: 12px; }
+    .receipt-card { width: 100%; max-width: 355px; background: #fff; color: #0f172a; border-radius: 16px; padding: 20px; font-family: 'JetBrains Mono', monospace; text-align: center; }
+    .receipt-head { border-bottom: 2px dashed #94a3b8; padding-bottom: 10px; margin-bottom: 10px; }
+    .receipt-row { display: flex; justify-content: space-between; font-size: 0.73rem; padding: 4px 0; }
+    .barcode { margin: 12px auto 6px; height: 38px; display: flex; justify-content: center; gap: 2px; }
+    .barcode div { background: #0f172a; height: 100%; }
+
+    /* CHATBOT */
+    .chat-fab { position: fixed; bottom: 20px; right: 20px; z-index: 140; padding: 11px 17px; border-radius: 99px; border: 1px solid rgba(243, 208, 120, 0.6); background: linear-gradient(135deg, #f3d078, #b88c1e); color: #080a0f; font-weight: 800; font-size: 0.8rem; cursor: pointer; box-shadow: 0 10px 30px rgba(212, 175, 55, 0.4); display: flex; align-items: center; gap: 7px; }
+    .chat-widget { position: fixed; bottom: 72px; right: 20px; z-index: 145; width: 360px; max-width: calc(100vw - 32px); height: 460px; background: var(--bg-surface); border: 1px solid rgba(212, 175, 55, 0.4); border-radius: 18px; display: none; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65); }
+    .chat-widget.open { display: flex; }
+    .chat-head { background: linear-gradient(135deg, rgba(212, 175, 55, 0.2), rgba(17, 21, 30, 0.95)); padding: 11px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .chat-body { flex: 1; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .chat-msg { max-width: 88%; padding: 9px 11px; border-radius: 13px; font-size: 0.76rem; line-height: 1.46; }
+    .chat-msg.bot { align-self: flex-start; background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-bottom-left-radius: 4px; }
+    .chat-msg.user { align-self: flex-end; background: linear-gradient(135deg, #d4af37, #a17c1a); color: #080a0f; font-weight: 600; border-bottom-right-radius: 4px; }
+    .chat-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 11px; border-top: 1px solid var(--border-subtle); }
+    .chat-chip { font-size: 0.66rem; padding: 4px 8px; border-radius: 99px; border: 1px solid var(--border); background: transparent; color: var(--gold-bright); cursor: pointer; }
+    .chat-input-row { display: flex; gap: 6px; padding: 9px; border-top: 1px solid var(--border-subtle); }
+
+    .toast { position: fixed; bottom: 20px; left: 20px; background: #11151e; border: 1px solid var(--gold); color: #f3d078; padding: 10px 16px; border-radius: 10px; font-size: 0.79rem; font-weight: 700; transform: translateY(100px); opacity: 0; transition: all 0.25s; z-index: 195; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+     @media (max-width: 640px) {
+      .topbar { position: static; padding: 10px 12px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .plaza-deck { overflow-x: auto; }
+      .bay-row { min-width: 680px; }
+      .driving-lane { min-width: 680px; }
+      .priority-grid { grid-template-columns: repeat(5, 1fr); }
+      .kpi-bar, .view-section { padding: 0 10px; }
+      #mapSearch { width: 100% !important; }
+    }
+ 
+  
+  </style>
+</head>
+<body>
+
+  <!-- ================= SEPARATE ADMIN & GATE OPERATOR LOGIN PORTALS ================= -->
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-box">
+      <div class="login-emblem">P</div>
+      <h1>PARKPULSE</h1>
+      <p>Twin Cities Multi-Mall Smart Parking & Enforcement OS (30 Malls)</p>
+
+      <div class="portal-switch">
+        <button class="portal-tab active" id="tabPortalAdmin" onclick="switchLoginPortal('admin')">🛡️ Admin Portal</button>
+        <button class="portal-tab" id="tabPortalOp" onclick="switchLoginPortal('operator')">🚧 Gate Operator Portal</button>
+      </div>
+
+      <!-- ADMIN LOGIN FORM -->
+      <div class="portal-form active" id="formAdmin">
+        <div class="field">
+          <label>Admin Username *</label>
+          <input type="text" id="admUser" autocomplete="off" placeholder="Enter admin username..." />
+        </div>
+        <div class="field" style="margin-bottom:12px;">
+          <label>Admin Password *</label>
+          <input type="password" id="admPass" autocomplete="new-password" placeholder="Enter admin password..." onkeydown="if(event.key==='Enter') handleAdminLogin()" />
+        </div>
+        <div class="login-err" id="admErr"></div>
+        <button class="btn-gold" onclick="handleAdminLogin()">SIGN IN AS ADMIN SUPERVISOR</button>
+        <div class="login-hint">Default Admin: <strong>admin</strong> / <strong>1234</strong> (Changeable inside Account Settings)</div>
+      </div>
+
+      <!-- GATE OPERATOR LOGIN FORM -->
+      <div class="portal-form" id="formOperator">
+        <div class="form-grid">
+          <div class="field"><label>Operator Full Name *</label><input type="text" id="opFullName" placeholder="e.g. Bilal Khan" /></div>
+          <div class="field"><label>Operator Staff ID *</label><input type="text" id="opStaffId" placeholder="e.g. OP-204" /></div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Assigned City *</label>
+            <select id="opLoginCity" onchange="populateOpLoginMalls()"></select>
+          </div>
+          <div class="field">
+            <label>Duty Shift *</label>
+            <select id="opLoginShift">
+              <option value="Morning (08:00–16:00)">Morning (08:00–16:00)</option>
+              <option value="Evening (16:00–00:00)">Evening (16:00–00:00)</option>
+              <option value="Night (00:00–08:00)">Night (00:00–08:00)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Assigned Mall *</label>
+          <select id="opLoginMall"></select>
+        </div>
+        <div class="field" style="margin-bottom:12px;">
+          <label>Gate Operator Passcode *</label>
+          <input type="password" id="opPass" autocomplete="new-password" placeholder="Enter gate passcode..." onkeydown="if(event.key==='Enter') handleOperatorLogin()" />
+        </div>
+        <div class="login-err" id="opErr"></div>
+        <button class="btn-gold" onclick="handleOperatorLogin()">CLOCK IN & OPEN GATE TERMINAL</button>
+        <div class="login-hint">Default Gate Passcode: <strong>1234</strong> • Your Name, ID, Shift & Mall are logged to Admin Audit.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MAIN CONTROL CENTER ================= -->
+  <div class="app-container" id="appContainer">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">P</div>
+        <div>
+          <h2>PARKPULSE</h2>
+          <div class="brand-sub"><span class="live-dot"></span> <span id="activeMallSubtitle"></span></div>
+        </div>
+      </div>
+
+      <div class="loc-bar">
+        <span style="font-size:0.69rem; font-weight:800; color:var(--gold-bright);">📍 SITE:</span>
+        <select id="citySelect" onchange="onCityChange()"></select>
+        <select id="mallSelect" onchange="onMallChange()"></select>
+        <span class="loc-locked" id="locLockedBadge" style="display:none;">🔒 Assigned Gate</span>
+      </div>
+
+      <nav class="nav-tabs">
+        <button class="nav-tab active" data-view="floor" onclick="switchView('floor', this)">🗺️ Floor Plan</button>
+        <button class="nav-tab" data-view="active" onclick="switchView('active', this)">⏱️ Timers (<span id="tabActiveCount">0</span>)</button>
+        <button class="nav-tab" data-view="violations" onclick="switchView('violations', this)">🚨 Violations (<span id="tabViolCount">0</span>)</button>
+        <button class="nav-tab admin-only" data-view="history" onclick="switchView('history', this)">📑 Exits (<span id="tabHistCount">0</span>)</button>
+        <button class="nav-tab admin-only" data-view="audit" onclick="switchView('audit', this)">👮 Staff Audit (<span id="tabAuditCount">0</span>)</button>
+        <button class="nav-tab admin-only" data-view="analytics" onclick="switchView('analytics', this)">📊 Analytics</button>
+      </nav>
+
+      <div class="header-right">
+        <div class="clock-chip" id="backendBadge" title="Where parking data is stored">⚪ Browser demo</div>
+        <div class="clock-chip" id="liveClock">--:--:--</div>
+        <button class="btn-mini" onclick="advanceDemoHour()">⏩ +1 Hr</button>
+        <button class="btn-mini" id="soundBtn" onclick="toggleSound()">🔊</button>
+        <button class="btn-mini" id="themeBtn" onclick="cycleThemeMode()">🌓 Auto</button>
+        <button class="btn-mini" onclick="openAccountModal()">⚙️ Account</button>
+        <div class="operator-pill">
+          <div class="avatar" id="opAvatar">A</div>
+          <span id="opBadgeText">Admin</span>
+          <button class="btn-mini" style="padding:3px 7px; font-size:0.65rem;" onclick="logout()">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="kpi-bar">
+      <div class="kpi-card"><div><div class="kpi-label">Occupied Bays</div><div class="kpi-val" id="kpiOccupied" style="color:var(--crimson);">0</div></div><span class="kpi-tag" id="kpiPct" style="background:var(--crimson-bg); color:var(--crimson);">0% / 100</span></div>
+      <div class="kpi-card"><div><div class="kpi-label">Available Bays</div><div class="kpi-val" id="kpiFree" style="color:var(--emerald);">100</div></div><span class="kpi-tag" style="background:var(--emerald-bg); color:var(--emerald);">Open</span></div>
+      <div class="kpi-card"><div><div class="kpi-label">Active Violations</div><div class="kpi-val" id="kpiViolations" style="color:var(--crimson);">0</div></div><span class="kpi-tag" id="kpiOverdueTag" style="background:rgba(244,63,94,0.16); color:var(--crimson);">0 Overdue</span></div>
+      <div class="kpi-card"><div><div class="kpi-label">Overstay Alerts</div><div class="kpi-val" id="kpiOverstay" style="color:var(--amber);">0</div></div><span class="kpi-tag" style="background:rgba(245,158,11,0.15); color:var(--amber);">&gt; 3 Hrs</span></div>
+      <div class="kpi-card"><div><div class="kpi-label">Mall Revenue</div><div class="kpi-val" id="kpiRevenue" style="color:var(--gold-bright);">Rs. 0</div></div><span class="kpi-tag" style="background:rgba(16,185,129,0.15); color:var(--emerald);">Fees + Fines</span></div>
+    </section>
+
+    <!-- VIEW 1: FLOOR PLAN -->
+    <section class="view-section active" id="view-floor">
+      <div class="floor-layout">
+        <aside style="display:flex; flex-direction:column; gap:12px;">
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">🚧 Gate A — Check-In</span><span style="font-size:0.66rem; color:var(--emerald); font-weight:700;">ANPR READY</span></div>
+            <div class="plate-preview-box"><span class="plate-badge">PK</span><span class="plate-num-live" id="platePreview">ICT-000</span></div>
+            <div class="form-grid">
+              <div class="field"><label>License Plate *</label><input type="text" id="inPlate" placeholder="ICT-402" maxlength="10" oninput="updatePlateLive()" /></div>
+              <div class="field"><label>Vehicle Type *</label><select id="inVehType"><option value="SEDAN">Sedan (Rs.100/h)</option><option value="SUV">SUV / 4x4 (Rs.150/h)</option><option value="BIKE">Motorbike (Rs.50/h)</option><option value="EV">EV / VIP (Rs.120/h)</option></select></div>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label>Driver CNIC *</label><input type="text" id="inCnic" placeholder="61101-1234567-1" maxlength="15" oninput="formatCNIC(this)" /></div>
+              <div class="field"><label>Phone Number *</label><input type="text" id="inPhone" placeholder="0300-1234567" maxlength="12" oninput="formatPhone(this)" /></div>
+            </div>
+            <div class="field"><label>Driver Name</label><input type="text" id="inDriver" placeholder="e.g. Ali Raza" /></div>
+            <div class="form-grid">
+              <div class="field"><label>Driver Profile *</label><select id="inDriverProfile"><option value="MALE">Male Driver</option><option value="FEMALE">Female Driver</option><option value="SENIOR">Senior Citizen</option><option value="DISABLED">Disabled Permit</option></select></div>
+              <div class="field"><label>Parked Wing *</label><select id="inZone"><option value="1">Male (B1: 1–40)</option><option value="4">Female (B2: 41–80)</option><option value="2">Senior (B1: 81–90)</option><option value="3">Disabled (B2: 91–100)</option></select></div>
+            </div>
+            <button class="btn-gold" onclick="checkInVehicle()">OPEN GATE & ISSUE PASS</button>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">💳 Gate B — Express Checkout</span></div>
+            <div class="field"><label>Ticket ID, Plate, CNIC, or Phone</label><input type="text" id="outQuery" placeholder="e.g. 1001 or ICT-402" /></div>
+            <button class="btn-crimson" onclick="quickCheckout()">CALCULATE BILL & OPEN EXIT</button>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">📡 Live Gate & SMS Log</span></div>
+            <div class="feed-list" id="securityFeed"></div>
+          </div>
+        </aside>
+
+        <div class="panel">
+          <div class="deck-controls">
+            <div class="floor-tabs">
+              <button class="floor-tab active" id="tabB1" onclick="setFloor('B1')">LEVEL B1 — Male (1–40) & Senior (81–90)</button>
+              <button class="floor-tab" id="tabB2" onclick="setFloor('B2')">LEVEL B2 — Female (41–80) & Disabled (91–100)</button>
+            </div>
+            <input type="text" id="mapSearch" style="width:215px;" placeholder="🔍 Plate, CNIC, Phone, Bay..." oninput="searchOnMap()" />
+          </div>
+          <div class="plaza-deck">
+            <div>
+              <div class="bay-row" id="row1"></div>
+              <div class="driving-lane">
+                <div class="gate-unit"><span class="gate-pill">ENTRY GATE A</span><div class="boom-arm" id="boomEntry"></div></div>
+                <div class="lane-arrows">→ → → → → → →</div>
+                <span style="font-size:0.65rem; color:#e2e8f0; font-weight:700;">NORTH CORRIDOR</span>
+              </div>
+              <div class="bay-row" id="row2"></div>
+              <div style="height:7px;"></div>
+              <div class="bay-row" id="row3"></div>
+              <div class="driving-lane">
+                <span style="font-size:0.65rem; color:#e2e8f0; font-weight:700;">SOUTH CORRIDOR</span>
+                <div class="lane-arrows">← ← ← ← ← ← ←</div>
+                <div class="gate-unit"><div class="boom-arm" id="boomExit"></div><span class="gate-pill">EXIT GATE B</span></div>
+              </div>
+              <div class="bay-row" id="row4"></div>
+            </div>
+            <div class="lobby-wing">
+              <div class="lift-badge">🛗 MALL LIFTS<br/><span id="prioTitle" style="font-size:0.58rem;">SENIOR (81–90)</span></div>
+              <div class="priority-grid" id="priorityBays"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: LIVE TIMERS -->
+    <section class="view-section" id="view-active">
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">⏱️ Active Vehicles — <span id="activeTableMall"></span></span>
+          <div style="display:flex; gap:6px;"><button class="btn-mini" onclick="sortActive('id')">Bay #</button><button class="btn-mini" onclick="sortActive('ticket')">Ticket</button><button class="btn-mini" onclick="sortActive('duration')">Longest Stay</button></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Bay / Floor</th><th>Ticket</th><th>Plate & Type</th><th>Driver, CNIC & Phone</th><th>Processed By</th><th>Entry Time</th><th>Live Duration</th><th>Unpaid Fines</th><th>Total Due</th><th>Action</th></tr></thead>
+            <tbody id="activeTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: VIOLATIONS -->
+    <section class="view-section" id="view-violations">
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">🚨 Violations & SMS E-Challans — <span id="violTableMall"></span></span>
+          <span style="font-size:0.71rem; color:var(--text-muted);">Grace Period: <strong>1 Hr</strong> • Auto Late Fee: <strong style="color:var(--crimson);">+Rs. 300</strong></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Challan</th><th>Bay & Plate</th><th>Driver, CNIC & Phone</th><th>Violation</th><th>Base Fine</th><th>Due By</th><th>Late Fee</th><th>Status</th><th>Total Due</th><th>SMS</th></tr></thead>
+            <tbody id="violationsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: EXIT LEDGER (ADMIN ONLY) -->
+    <section class="view-section" id="view-history">
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">📑 Completed Exits — <span id="histTableMall"></span></span>
+          <button class="btn-gold" style="width:auto; padding:7px 14px; font-size:0.73rem;" onclick="exportCSV()">⬇️ Export Mall CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Ticket</th><th>Bay</th><th>Plate & Type</th><th>Driver, CNIC & Phone</th><th>Entry / Exit</th><th>Duration</th><th>Cleared By</th><th>Total Paid</th></tr></thead>
+            <tbody id="historyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: STAFF AUDIT TRAIL (ADMIN ONLY) -->
+    <section class="view-section" id="view-audit">
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">👮 Twin Cities Staff Activity & Shift Audit Log</span>
+          <div style="display:flex; gap:7px; align-items:center; flex-wrap:wrap;">
+            <select id="auditCityFilter" style="width:auto;" onchange="renderAuditTable()"><option value="ALL">All Cities</option><option value="Islamabad">Islamabad</option><option value="Rawalpindi">Rawalpindi</option></select>
+            <input type="text" id="auditSearch" style="width:200px;" placeholder="Filter operator, ID, shift, plate..." oninput="renderAuditTable()" />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Time</th><th>Staff Name & ID</th><th>Role & Shift</th><th>City & Mall</th><th>Action</th><th>Vehicle / Target</th><th>Details</th></tr></thead>
+            <tbody id="auditTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 6: ANALYTICS (ADMIN ONLY) -->
+    <section class="view-section" id="view-analytics">
+      <div class="analytics-grid">
+        <div class="panel"><div class="panel-head"><span class="panel-title">🏢 Current Mall Wing Occupancy</span></div><div id="wingAnalytics"></div></div>
+        <div class="panel" style="max-height:420px; overflow-y:auto;"><div class="panel-head"><span class="panel-title">🏙️ All 30 Twin Cities Malls</span></div><div id="networkAnalytics"></div></div>
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">🚘 Active Fleet & Tariff Rates</span></div>
+          <div id="fleetAnalytics"></div>
+          <div style="margin-top:10px; border-top:1px solid var(--border-subtle); padding-top:8px;">
+            <div class="info-row"><span>Bike / Sedan / EV / SUV</span><strong class="mono">50 / 100 / 120 / 150</strong></div>
+            <div class="info-row"><span>Late Fee (&gt; 1 Hr Grace)</span><strong class="mono" style="color:var(--crimson);">+Rs. 300</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODALS -->
+  <div class="modal-bg" id="inspectorModal" onclick="if(event.target===this) this.classList.remove('show')">
+    <div class="inspector-card">
+      <div class="panel-head"><span class="panel-title" id="inspTitle">BAY INSPECTOR</span><span class="badge" id="inspStatus" style="background:var(--crimson-bg); color:var(--crimson);">OCCUPIED</span></div>
+      <div id="inspBody"></div>
+      <div class="viol-box">
+        <div style="font-size:0.71rem; font-weight:800; color:var(--crimson); margin-bottom:7px;">🚨 ISSUE VIOLATION & SEND SMS E-CHALLAN</div>
+        <div style="display:flex; gap:7px;">
+          <select id="manualViolType" style="flex:1;"><option value="WRONG_PARK">Wrong Parking (Rs. 500)</option><option value="STOLEN_SLOT">Someone Else's Slot (Rs. 1,000)</option><option value="MALE_IN_FEMALE">Male in Female Slot (Rs. 1,500)</option><option value="UNAUTH_DISABLED">Unauthorized Disabled (Rs. 2,000)</option><option value="UNAUTH_SENIOR">Unauthorized Senior (Rs. 1,000)</option></select>
+          <button class="btn-crimson" style="width:auto; padding:8px 11px;" id="issueFineBtn">Send SMS</button>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:13px;">
+        <button class="btn-mini" onclick="document.getElementById('inspectorModal').classList.remove('show')">Close</button>
+        <button class="btn-gold" style="padding:9px;" id="inspExitBtn">Checkout & Settle</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="smsModal" onclick="if(event.target===this) this.classList.remove('show')">
+    <div class="phone-frame">
+      <div class="phone-notch"></div>
+      <div class="sms-header"><div style="font-size:0.69rem; color:#94a3b8;">SMS E-CHALLAN SENT TO DRIVER</div><div class="mono" id="smsPhoneNum" style="font-size:0.9rem; font-weight:800; color:#38bdf8; margin-top:2px;"></div></div>
+      <div class="sms-bubble" id="smsContent"></div>
+      <div id="smsActionArea"></div>
+      <button class="btn-mini" style="width:100%; margin-top:8px; background:#1e293b; color:#cbd5e1;" onclick="document.getElementById('smsModal').classList.remove('show')">Close Preview</button>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="accountModal" onclick="if(event.target===this) this.classList.remove('show')">
+    <div class="inspector-card" style="max-width:380px;">
+      <div class="panel-head"><span class="panel-title" id="accModalTitle">⚙️ Account Security</span></div>
+      <div class="field"><label>Current Password *</label><input type="password" id="accCurrPass" placeholder="Verify current password" /></div>
+      <div class="field" id="accUserField"><label>New Username *</label><input type="text" id="accNewUser" placeholder="Enter new username" /></div>
+      <div class="field"><label>New Password *</label><input type="password" id="accNewPass" placeholder="New password (min 4 chars)" /></div>
+      <div class="field"><label>Confirm New Password *</label><input type="password" id="accConfirmPass" placeholder="Re-enter new password" /></div>
+      <div id="accErr" style="color:var(--crimson); font-size:0.73rem; font-weight:700; min-height:18px; margin-bottom:8px;"></div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button class="btn-mini" onclick="document.getElementById('accountModal').classList.remove('show')">Cancel</button>
+        <button class="btn-gold" style="padding:9px;" onclick="saveAccountChanges()">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="receiptModal" onclick="if(event.target===this) this.classList.remove('show')">
+    <div class="receipt-card">
+      <div class="receipt-head"><div style="font-size:0.8rem; font-weight:800; letter-spacing:0.1em;">PARKPULSE</div><div id="recMallSub" style="font-size:0.64rem; color:#64748b;"></div><h3 id="recTitle" style="margin-top:6px; font-size:0.9rem;">ENTRY PASS</h3></div>
+      <div id="recRows"></div>
+      <div class="barcode" id="recBarcode"></div>
+      <div id="recCode" style="font-size:0.65rem; color:#475569; margin-bottom:11px;"></div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;"><button class="btn-mini" style="background:#e2e8f0; color:#0f172a; border:none;" onclick="window.print()">🖨️ Print</button><button class="btn-gold" style="padding:9px;" onclick="document.getElementById('receiptModal').classList.remove('show')">Done</button></div>
+    </div>
+  </div>
+
+  <!-- CHATBOT -->
+  <button class="chat-fab" id="chatFab" style="display:none;" onclick="toggleChat()">💬 ParkPulse AI</button>
+  <div class="chat-widget" id="chatWidget">
+    <div class="chat-head">
+      <div><div style="font-size:0.8rem; font-weight:800; color:var(--gold-bright);">🤖 ParkPulse Live Assistant</div><div style="font-size:0.64rem; color:var(--text-muted);">Queries all 30 Islamabad & Rawalpindi malls</div></div>
+      <button class="btn-mini" style="padding:3px 8px;" onclick="toggleChat()">✕</button>
+    </div>
+    <div class="chat-body" id="chatBody"></div>
+    <div class="chat-chips">
+      <button class="chat-chip" onclick="sendChatPreset('Free female slots in Centaurus')">Female Centaurus</button>
+      <button class="chat-chip" onclick="sendChatPreset('Where is ICT-402?')">Find ICT-402</button>
+      <button class="chat-chip" onclick="sendChatPreset('Malls in Rawalpindi')">Pindi Malls</button>
+      <button class="chat-chip" onclick="sendChatPreset('Unpaid violations')">Violations</button>
+    </div>
+    <div class="chat-input-row"><input type="text" id="chatInput" placeholder="Ask about slots, cars, fines, malls..." onkeydown="if(event.key==='Enter') sendChat()" /><button class="btn-gold" style="width:auto; padding:8px 13px;" onclick="sendChat()">Send</button></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ================= 30 TWIN CITIES MALLS (ISLAMABAD & RAWALPINDI) =================
+    const MALL_DIRECTORY = {
+      Islamabad: [
+        { id: 'centaurus', name: 'The Centaurus Mall (F-8/4)' },
+        { id: 'giga', name: 'Giga Mall (DHA Phase 2)' },
+        { id: 'safa', name: 'Safa Gold Mall (F-7 Markaz)' },
+        { id: 'olympus', name: 'The Olympus Mall (F-11 Markaz)' },
+        { id: 'beverly', name: 'Beverly Centre (F-6/1)' },
+        { id: 'mallofisb', name: 'Mall of Islamabad (Blue Area)' },
+        { id: 'florence', name: 'Florence Galleria (DHA Phase 2)' },
+        { id: 'aljanat_isb', name: 'Al-Janat Mall (G-9 Markaz)' },
+        { id: 'gulberg', name: 'Gulberg Mall (Gulberg Greens)' },
+        { id: 'parkview', name: 'Park View City Mall (Zone 4)' },
+        { id: 'capitalsq', name: 'Capital Square Mall (B-17)' },
+        { id: 'jinnahsuper', name: 'Jinnah Super Arcade (F-7)' },
+        { id: 'bluearea', name: 'Saudi Pak Tower Plaza (Blue Area)' },
+        { id: 'f10markaz', name: 'F-10 Markaz Central Plaza' },
+        { id: 'e11mall', name: 'E-11 Heights Shopping Mall' }
+      ],
+      Rawalpindi: [
+        { id: 'amazon', name: 'Amazon Mall (GT Road)' },
+        { id: 'dominion', name: 'Dominion Mall (Bahria Phase 8)' },
+        { id: 'space', name: 'The Space Mall (Bahria Phase 7)' },
+        { id: 'bahriasprings', name: 'Bahria Springs Mall (Phase 7)' },
+        { id: 'rafay', name: 'Rafay Mall (Peshawar Rd, Westridge)' },
+        { id: 'rania', name: 'Rania Mall (Bank Road, Saddar)' },
+        { id: 'aljannat_rwp', name: 'Al-Jannat Mall (Commercial Market)' },
+        { id: 'midway', name: 'Midway Centrum (6th Road)' },
+        { id: 'malikabad', name: 'Malikabad Shopping Mall (Murree Rd)' },
+        { id: 'rabi', name: 'Rabi Center (Murree Road)' },
+        { id: 'pearlcity', name: 'Pearl City Mall (Saddar)' },
+        { id: 'singapore', name: 'Singapore Plaza (Saddar)' },
+        { id: 'ghakhar', name: 'Ghakhar Plaza (Bank Rd, Saddar)' },
+        { id: 'pace', name: 'Pace Shopping Mall (Saddar)' },
+        { id: 'chaklala', name: 'Chaklala Scheme III Plaza' }
+      ]
+    };
+
+    const RATES = { BIKE: 50, SEDAN: 100, EV: 120, SUV: 150 };
+    const VEH_LABELS = { BIKE: 'Motorbike', SEDAN: 'Sedan', EV: 'EV / VIP', SUV: 'SUV / 4x4' };
+    const CAR_COLORS = { BIKE: '#f59e0b', SEDAN: '#e2e8f0', EV: '#06b6d4', SUV: '#c084fc' };
+    const VIOLATION_CATALOG = {
+      WRONG_PARK: { label: 'Wrong Parking / Over Line', amount: 500 },
+      STOLEN_SLOT: { label: "Occupied Someone Else's Slot", amount: 1000 },
+      MALE_IN_FEMALE: { label: 'Male Parked in Female Slot', amount: 1500 },
+      UNAUTH_DISABLED: { label: 'Unauthorized Disabled Slot', amount: 2000 },
+      UNAUTH_SENIOR: { label: 'Unauthorized Senior Slot', amount: 1000 }
+    };
+    const LATE_FEE_AMOUNT = 300, GRACE_PERIOD_MS = 3600 * 1000;
+
+    // Persistent Credentials
+    function loadCreds() {
+      try {
+        const s = localStorage.getItem('parkpulse_creds_v3');
+        return s ? JSON.parse(s) : { adminUser: 'admin', adminPass: '1234', operatorPass: '1234' };
+      } catch (e) { return { adminUser: 'admin', adminPass: '1234', operatorPass: '1234' }; }
+    }
+    let creds = loadCreds();
+    function saveCreds() { try { localStorage.setItem('parkpulse_creds_v3', JSON.stringify(creds)); } catch (e) {} }
+
+    // Multi-Mall State
+    const mallStates = {}, staffAuditLog = [];
+    let currentUser = null, currentCity = 'Islamabad', currentMallId = 'centaurus', currentFloor = 'B1';
+    let foundBayId = null, activeSortKey = 'id', demoTimeOffsetMs = 0, soundEnabled = true, themeMode = 'auto';
+    let globalTicketSeq = 1001, globalFineSeq = 501;
+
+    function getZoneMeta(id) {
+      if (id <= 40) return { code: '1', name: 'Male / Normal', floor: 'B1', color: '#38bdf8' };
+      if (id <= 80) return { code: '4', name: 'Female Reserved', floor: 'B2', color: '#ec4899' };
+      if (id <= 90) return { code: '2', name: 'Senior Priority', floor: 'B1', color: '#f59e0b' };
+      return { code: '3', name: 'Disabled Access', floor: 'B2', color: '#8b5cf6' };
+    }
+
+    Object.entries(MALL_DIRECTORY).forEach(([city, malls]) => {
+      malls.forEach(m => {
+        const slots = [];
+        for (let i = 1; i <= 100; i++) {
+          const z = getZoneMeta(i);
+          slots.push({ id: i, zoneCode: z.code, zoneName: z.name, floor: z.floor, occupied: false, plate: '', driverName: '', driverProfile: 'MALE', cnic: '', phone: '', vehType: 'SEDAN', ticketId: 0, hours: 0, entryTimestamp: 0, processedBy: '' });
+        }
+        mallStates[m.id] = { id: m.id, name: m.name, city, slots, violations: [], exitHistory: [], revenue: 0, onlineFineRev: 0, feed: [] };
+      });
+    });
+
+    function getMall() { return mallStates[currentMallId]; }
+
+    // ================= MASM BACKEND BRIDGE (Flask -> parking.exe) =================
+    // When app.py + asm\parking.exe are running, the MASM program is the source of truth for slots,
+    // tickets, hourly billing, fines and revenue. Driver details, SMS challans and receipts stay in the browser.
+    const API_BASE = location.protocol === 'file:' ? 'http://127.0.0.1:5000' : '';
+    const VEH_CODE = { BIKE: 1, SEDAN: 2, EV: 3, SUV: 4 }, VEH_FROM_CODE = { 1: 'BIKE', 2: 'SEDAN', 3: 'EV', 4: 'SUV' };
+    let backendOnline = false;
+    const mallQueues = {};
+    function api(mallId, command, fields = []) {
+      const run = () => fetch(`${API_BASE}/api/command`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mall_id: mallId, command, fields }) })
+        .then(r => r.json()).catch(() => ({ ok: false, output: [], error: 'Backend unreachable' }));
+      const next = (mallQueues[mallId] || Promise.resolve()).then(run);   // one call at a time per mall
+      mallQueues[mallId] = next;
+      return next;
+    }
+    const EXT_KEY = 'parkpulse_ext_v1';
+    let ext = {};
+    function loadExt() { try { ext = JSON.parse(localStorage.getItem(EXT_KEY) || '{}'); } catch (e) { ext = {}; } }
+    function saveExt() { try { localStorage.setItem(EXT_KEY, JSON.stringify(ext)); } catch (e) {} }
+    function extFor(id) { return ext[id] || (ext[id] = { meta: {}, violations: [], exitHistory: [], onlineFineRev: 0 }); }
+    function persistMall(m) { if (!backendOnline) return; const e = extFor(m.id); e.violations = m.violations; e.exitHistory = m.exitHistory; e.onlineFineRev = m.onlineFineRev; ext._fineSeq = globalFineSeq; saveExt(); }
+    function clearSlot(s) { s.occupied = false; s.plate = ''; s.driverName = ''; s.driverProfile = 'MALE'; s.cnic = ''; s.phone = ''; s.vehType = 'SEDAN'; s.ticketId = 0; s.hours = 0; s.entryTimestamp = 0; s.processedBy = ''; }
+    function updateBackendBadge() { const b = document.getElementById('backendBadge'); if (b) b.textContent = backendOnline ? '🟢 MASM backend' : '⚪ Browser demo'; }
+
+    async function syncMall(mallId) {
+      const m = mallStates[mallId];
+      const map = await api(mallId, 3), stats = await api(mallId, 5);
+      if (!map.output || map.output.length < 100) throw new Error('Incomplete map from backend');
+      const meta = extFor(mallId).meta; let metaAdded = false;
+      map.output.forEach(line => {
+        const p = line.split('|'); if (p.length < 8) return;
+        const slot = m.slots[+p[0] - 1]; if (!slot) return;
+        if (+p[2] === 1) {
+          const t = p[4];
+          if (!meta[t]) { meta[t] = { driverName: 'Unknown (no record)', driverProfile: 'MALE', cnic: '-', phone: '-', processedBy: 'MASM backend', entryTimestamp: getVirtualNow() - Math.max(1, +p[6]) * 3600000 }; metaAdded = true; }
+          const mt = meta[t];
+          Object.assign(slot, { occupied: true, plate: p[3], ticketId: +t, vehType: VEH_FROM_CODE[+p[5]] || 'SEDAN', hours: +p[6], driverName: mt.driverName, driverProfile: mt.driverProfile, cnic: mt.cnic, phone: mt.phone, entryTimestamp: mt.entryTimestamp, processedBy: mt.processedBy });
+        } else clearSlot(slot);
+      });
+      if (metaAdded) saveExt();
+      const st = (stats.output && stats.output[0] || '').split('|');
+      if (st[0] === 'OK') m.revenue = (+st[3] || 0) + (m.onlineFineRev || 0);
+    }
+    function syncCurrentMall() { if (backendOnline) syncMall(currentMallId).then(() => renderAll()).catch(() => showToast('⚠️ Could not read MASM backend state.')); }
+
+    async function initBackend() {
+      try {
+        const h = await (await fetch(`${API_BASE}/api/health`)).json();
+        if (!h.backend_exists) throw new Error('parking.exe missing');
+      } catch (e) { backendOnline = false; updateBackendBadge(); return; }
+      backendOnline = true; loadExt();
+      // Backend is the source of truth: drop the browser-only demo seed data.
+      staffAuditLog.length = 0; if (ext._fineSeq) globalFineSeq = ext._fineSeq;
+      Object.values(mallStates).forEach(m => {
+        const e = extFor(m.id);
+        m.slots.forEach(clearSlot); m.violations = e.violations || []; m.exitHistory = e.exitHistory || []; m.onlineFineRev = e.onlineFineRev || 0; m.revenue = 0; m.feed = [];
+      });
+      updateBackendBadge(); if (currentUser) renderAll();
+      await Promise.allSettled(Object.keys(mallStates).map(syncMall));
+      if (currentUser) renderAll();
+    }
+
+    // Seed realistic initial data
+    const nowInit = Date.now();
+    function seedCar(mallId, plate, type, zone, profile, name, cnic, phone, minsAgo, opLabel, shift, autoViol = null, pastDue = false) {
+      const m = mallStates[mallId], s = m.slots.find(x => x.zoneCode === zone && !x.occupied);
+      if (!s) return;
+      s.occupied = true; s.plate = plate; s.vehType = type; s.driverName = name; s.driverProfile = profile;
+      s.cnic = cnic; s.phone = phone; s.ticketId = globalTicketSeq++; s.entryTimestamp = nowInit - minsAgo * 60000; s.processedBy = opLabel;
+      staffAuditLog.push({ time: formatTimeStr(s.entryTimestamp), staff: opLabel, role: 'Gate Operator', shift, city: m.city, mallName: m.name, action: 'CHECK-IN', target: `${plate} (Bay #${s.id})`, details: `${VEH_LABELS[type]} • ${s.zoneName}` });
+      if (autoViol) {
+        const spec = VIOLATION_CATALOG[autoViol];
+        const v = { id: globalFineSeq++, bayId: s.id, plate, driverName: name, cnic, phone, reason: spec.label, baseFine: spec.amount, issuedAt: s.entryTimestamp, dueAt: pastDue ? nowInit - 30 * 60000 : nowInit + 35 * 60000, lateFee: pastDue ? LATE_FEE_AMOUNT : 0, paid: false, paidTimely: null };
+        m.violations.push(v);
+        staffAuditLog.push({ time: formatTimeStr(s.entryTimestamp), staff: opLabel, role: 'Gate Operator', shift, city: m.city, mallName: m.name, action: 'SMS CHALLAN', target: `${plate} (#${v.id})`, details: `${spec.label} (Rs.${spec.amount}) → ${phone}` });
+      }
+    }
+
+    seedCar('centaurus', 'ICT-402', 'SUV', '1', 'MALE', 'Hamza Tariq', '61101-4829103-1', '0300-5128890', 195, 'Bilal Khan (OP-101)', 'Evening (16:00–00:00)');
+    seedCar('centaurus', 'ISB-310', 'SEDAN', '4', 'MALE', 'Faisal Mehmood', '42101-8837162-8', '0312-7749201', 95, 'Bilal Khan (OP-101)', 'Evening (16:00–00:00)', 'MALE_IN_FEMALE', true);
+    seedCar('centaurus', 'LEA-330', 'SUV', '3', 'MALE', 'Tariq Mahmood', '35201-6647281-9', '0334-9012847', 25, 'Bilal Khan (OP-101)', 'Evening (16:00–00:00)', 'UNAUTH_DISABLED', false);
+    mallStates.centaurus.revenue = 1450;
+    seedCar('giga', 'ISB-774', 'EV', '4', 'FEMALE', 'Zainab Malik', '61101-7738291-7', '0345-5501928', 110, 'Zeeshan Ali (OP-108)', 'Evening (16:00–00:00)');
+    mallStates.giga.revenue = 2300;
+    seedCar('amazon', 'RWP-551', 'BIKE', '1', 'MALE', 'Bilal Ahmed', '37405-1120394-3', '0333-8821904', 80, 'Sajid Mehmood (OP-204)', 'Evening (16:00–00:00)');
+    seedCar('amazon', 'RWP-804', 'SEDAN', '4', 'MALE', 'Kashif Ali', '37405-7741209-1', '0315-9908877', 70, 'Sajid Mehmood (OP-204)', 'Evening (16:00–00:00)', 'MALE_IN_FEMALE', true);
+    mallStates.amazon.revenue = 1800;
+    seedCar('rania', 'RWP-612', 'EV', '1', 'MALE', 'Omer Farooq', '37405-6671829-9', '0331-2233445', 35, 'Hamza Shah (OP-211)', 'Night (00:00–08:00)');
+    mallStates.rania.revenue = 1100;
+
+    // ================= DUAL PORTAL LOGIN =================
+    function switchLoginPortal(type) {
+      document.getElementById('tabPortalAdmin').classList.toggle('active', type === 'admin');
+      document.getElementById('tabPortalOp').classList.toggle('active', type === 'operator');
+      document.getElementById('formAdmin').classList.toggle('active', type === 'admin');
+      document.getElementById('formOperator').classList.toggle('active', type === 'operator');
+    }
+
+    function initOpLoginDropdowns() {
+      const cSel = document.getElementById('opLoginCity');
+      cSel.innerHTML = Object.keys(MALL_DIRECTORY).map(c => `<option value="${c}">${c}</option>`).join('');
+      populateOpLoginMalls();
+    }
+    function populateOpLoginMalls() {
+      const city = document.getElementById('opLoginCity').value;
+      document.getElementById('opLoginMall').innerHTML = MALL_DIRECTORY[city].map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+    }
+    initOpLoginDropdowns();
+
+    function handleAdminLogin() {
+      const u = document.getElementById('admUser').value.trim(), p = document.getElementById('admPass').value;
+      const err = document.getElementById('admErr');
+      if (!u || !p) { err.textContent = 'Enter both Admin username and password.'; return; }
+      if (u.toLowerCase() !== creds.adminUser.toLowerCase() || p !== creds.adminPass) { err.textContent = 'Invalid Admin credentials.'; playBeep(240, 0.14); return; }
+      err.textContent = '';
+      currentUser = { role: 'admin', name: 'Admin Supervisor', staffId: 'ADM-01', shift: 'All Shifts', username: creds.adminUser, city: 'Islamabad', mallId: 'centaurus' };
+      document.getElementById('admUser').value = ''; document.getElementById('admPass').value = '';
+      enterControlRoom();
+    }
+
+    function handleOperatorLogin() {
+      const name = document.getElementById('opFullName').value.trim();
+      const staffId = document.getElementById('opStaffId').value.trim().toUpperCase();
+      const city = document.getElementById('opLoginCity').value;
+      const mallId = document.getElementById('opLoginMall').value;
+      const shift = document.getElementById('opLoginShift').value;
+      const pass = document.getElementById('opPass').value;
+      const err = document.getElementById('opErr');
+
+      if (!name || !staffId) { err.textContent = 'Enter your Full Name and Staff ID.'; return; }
+      if (pass !== creds.operatorPass) { err.textContent = 'Invalid Gate Operator Passcode.'; playBeep(240, 0.14); return; }
+      err.textContent = '';
+      currentUser = { role: 'operator', name, staffId, shift, username: `${name} (${staffId})`, city, mallId };
+      document.getElementById('opPass').value = '';
+      enterControlRoom();
+    }
+
+    function enterControlRoom() {
+      currentCity = currentUser.city; currentMallId = currentUser.mallId;
+      document.getElementById('loginOverlay').classList.add('hidden');
+      document.getElementById('appContainer').classList.add('active');
+      document.getElementById('chatFab').style.display = 'flex';
+
+      const isAdmin = currentUser.role === 'admin';
+      document.getElementById('opBadgeText').textContent = isAdmin ? `Admin (${currentUser.username})` : `${currentUser.name} • ${currentUser.staffId} • ${currentUser.shift.split(' ')[0]}`;
+      document.getElementById('opAvatar').textContent = currentUser.name[0].toUpperCase();
+      document.querySelectorAll('.admin-only').forEach(b => b.classList.toggle('hidden-role', !isAdmin));
+      document.getElementById('citySelect').disabled = !isAdmin;
+      document.getElementById('mallSelect').disabled = !isAdmin;
+      document.getElementById('locLockedBadge').style.display = isAdmin ? 'none' : 'inline-block';
+
+      populateCityMallSelectors();
+      switchView('floor', document.querySelector('.nav-tab[data-view="floor"]'));
+      logAudit('CLOCK-IN', currentUser.staffId, `Signed into ${getMall().name} (${currentUser.shift})`);
+      addMallFeed(`CLOCK-IN: ${currentUser.username} [${currentUser.shift}]`, 'in');
+      playBeep(660, 0.08);
+      applyTheme(); initChatGreeting(); renderAll(); syncCurrentMall();
+    }
+
+    function logout() {
+      if (currentUser) logAudit('CLOCK-OUT', currentUser.staffId, `Signed out from ${getMall().name}`);
+      currentUser = null;
+      document.getElementById('appContainer').classList.remove('active');
+      document.getElementById('chatFab').style.display = 'none';
+      document.getElementById('chatWidget').classList.remove('open');
+      document.getElementById('loginOverlay').classList.remove('hidden');
+    }
+
+    function openAccountModal() {
+      const isAdmin = currentUser.role === 'admin';
+      document.getElementById('accModalTitle').textContent = isAdmin ? '⚙️ Admin Username & Password' : '⚙️ Change Gate Operator Passcode';
+      document.getElementById('accUserField').style.display = isAdmin ? 'block' : 'none';
+      document.getElementById('accCurrPass').value = '';
+      document.getElementById('accNewUser').value = creds.adminUser;
+      document.getElementById('accNewPass').value = '';
+      document.getElementById('accConfirmPass').value = '';
+      document.getElementById('accErr').textContent = '';
+      document.getElementById('accountModal').classList.add('show');
+    }
+
+    function saveAccountChanges() {
+      const isAdmin = currentUser.role === 'admin';
+      const curr = document.getElementById('accCurrPass').value;
+      const newU = document.getElementById('accNewUser').value.trim();
+      const newP = document.getElementById('accNewPass').value;
+      const conf = document.getElementById('accConfirmPass').value;
+      const err = document.getElementById('accErr');
+
+      if (curr !== (isAdmin ? creds.adminPass : creds.operatorPass)) { err.textContent = 'Current password is incorrect.'; return; }
+      if (isAdmin && newU.length < 3) { err.textContent = 'Username must be at least 3 characters.'; return; }
+      if (newP.length < 4) { err.textContent = 'New password must be at least 4 characters.'; return; }
+      if (newP !== conf) { err.textContent = 'Passwords do not match.'; return; }
+
+      if (isAdmin) { creds.adminUser = newU; creds.adminPass = newP; currentUser.username = newU; document.getElementById('opBadgeText').textContent = `Admin (${newU})`; }
+      else { creds.operatorPass = newP; }
+      saveCreds();
+      document.getElementById('accountModal').classList.remove('show');
+      logAudit('SECURITY', currentUser.staffId, 'Updated login credentials');
+      showToast('✅ Credentials saved! Use your new password next login.');
+    }
+
+    // ================= SITE SELECTORS, THEME, SOUND & TIME =================
+    function populateCityMallSelectors() {
+      document.getElementById('citySelect').innerHTML = Object.keys(MALL_DIRECTORY).map(c => `<option value="${c}" ${c === currentCity ? 'selected' : ''}>${c}</option>`).join('');
+      populateMallSelect();
+    }
+    function populateMallSelect() {
+      document.getElementById('mallSelect').innerHTML = MALL_DIRECTORY[currentCity].map(m => `<option value="${m.id}" ${m.id === currentMallId ? 'selected' : ''}>${m.name}</option>`).join('');
+      document.getElementById('activeMallSubtitle').textContent = `${currentCity} • ${getMall().name}`;
+    }
+    function onCityChange() { if (currentUser.role !== 'admin') return; currentCity = document.getElementById('citySelect').value; currentMallId = MALL_DIRECTORY[currentCity][0].id; foundBayId = null; populateMallSelect(); renderAll(); syncCurrentMall(); }
+    function onMallChange() { if (currentUser.role !== 'admin') return; currentMallId = document.getElementById('mallSelect').value; foundBayId = null; document.getElementById('activeMallSubtitle').textContent = `${currentCity} • ${getMall().name}`; renderAll(); syncCurrentMall(); }
+
+    function getVirtualNow() { return Date.now() + demoTimeOffsetMs; }
+    function formatTimeStr(ts) { return new Date(ts).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+    function applyTheme() {
+      const isDay = new Date(getVirtualNow()).getHours() >= 6 && new Date(getVirtualNow()).getHours() < 18;
+      document.body.setAttribute('data-theme', themeMode === 'auto' ? (isDay ? 'light' : 'dark') : themeMode);
+      const btn = document.getElementById('themeBtn');
+      if (btn) btn.textContent = themeMode === 'auto' ? (isDay ? '☀️ Auto' : '🌙 Auto') : (themeMode === 'light' ? '☀️ Day' : '🌙 Night');
+    }
+    function cycleThemeMode() { themeMode = themeMode === 'auto' ? 'light' : themeMode === 'light' ? 'dark' : 'auto'; applyTheme(); }
+    function playBeep(f = 540, d = 0.08) {
+      if (!soundEnabled) return;
+      try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.value = 0.05; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + d); } catch (e) {}
+    }
+    function toggleSound() { soundEnabled = !soundEnabled; document.getElementById('soundBtn').textContent = soundEnabled ? '🔊' : '🔇'; }
+    function getElapsedInfo(ts, type, hours) {
+      const sec = Math.max(1, Math.floor((getVirtualNow() - ts) / 1000)), pad = n => String(n).padStart(2, '0');
+      // With the MASM backend online, billed hours come from the backend (+1 Hour button); otherwise from the clock.
+      const billed = (backendOnline && hours != null) ? Math.max(1, hours) : Math.max(1, Math.ceil(sec / 3600));
+      const over = (backendOnline && hours != null) ? hours >= 3 : sec >= 10800;
+      return { str: `${pad(Math.floor(sec/3600))}:${pad(Math.floor((sec%3600)/60))}:${pad(sec%60)}`, fee: billed * (RATES[type] || 100), isOverstay: over };
+    }
+
+    function logAudit(action, target, details) {
+      const m = getMall();
+      staffAuditLog.unshift({
+        time: formatTimeStr(getVirtualNow()),
+        staff: currentUser ? currentUser.username : 'System',
+        role: currentUser ? (currentUser.role === 'admin' ? 'Admin' : 'Gate Operator') : 'System',
+        shift: currentUser ? currentUser.shift : '-',
+        city: m.city, mallName: m.name, action, target, details
+      });
+    }
+    function addMallFeed(msg, type) {
+      getMall().feed.unshift({ text: `[${formatTimeStr(getVirtualNow())}] ${msg}`, type });
+      if (getMall().feed.length > 30) getMall().feed.pop();
+      renderFeed();
+    }
+    function renderFeed() { document.getElementById('securityFeed').innerHTML = getMall().feed.map(f => `<div class="feed-item ${f.type}">${f.text}</div>`).join('') || '<div class="feed-item">Deck online.</div>'; }
+
+    // ================= VIOLATIONS & CHECK-IN / OUT =================
+    function checkAllLateFees() {
+      const now = getVirtualNow(); let trig = false;
+      Object.values(mallStates).forEach(m => m.violations.forEach(v => {
+        if (!v.paid && now > v.dueAt && v.lateFee === 0) { v.lateFee = LATE_FEE_AMOUNT; trig = true; m.feed.unshift({ text: `[${formatTimeStr(now)}] LATE FEE → ${v.phone}: #${v.id} +Rs.300`, type: 'viol' }); }
+      }));
+      return trig;
+    }
+    function getUnpaidFines(m, plate) { return m.violations.filter(v => !v.paid && v.plate === plate); }
+    function issueViolation(bay, key) {
+      const m = getMall(), spec = VIOLATION_CATALOG[key] || VIOLATION_CATALOG.WRONG_PARK, now = getVirtualNow();
+      const fine = { id: globalFineSeq++, bayId: bay.id, plate: bay.plate, driverName: bay.driverName, cnic: bay.cnic, phone: bay.phone, reason: spec.label, baseFine: spec.amount, issuedAt: now, dueAt: now + GRACE_PERIOD_MS, lateFee: 0, paid: false, paidTimely: null };
+      m.violations.unshift(fine); playBeep(310, 0.14);
+      addMallFeed(`SMS → ${bay.phone}: Challan #${fine.id} (${spec.label})`, 'viol');
+      logAudit('SMS CHALLAN', `${bay.plate} (#${fine.id})`, `${spec.label} (Rs.${spec.amount}) → ${bay.phone}`);
+      showToast(`📱 E-Challan #${fine.id} sent via SMS to ${bay.phone}`); renderAll();
+    }
+    function openSmsPreview(id) {
+      checkAllLateFees(); const v = getMall().violations.find(f => f.id === id); if (!v) return;
+      const tot = v.baseFine + v.lateFee;
+      document.getElementById('smsPhoneNum').textContent = v.phone;
+      document.getElementById('smsContent').innerHTML = `<strong style="color:#f3d078;">[PARKPULSE E-CHALLAN #${v.id}]</strong><br/><span style="font-size:0.69rem;color:#94a3b8;">${getMall().name}, ${getMall().city}</span><br/><br/>Dear <strong>${v.driverName}</strong>, violation logged for <strong class="mono">${v.plate}</strong> (Bay #${v.bayId}):<br/><br/>• <strong>Offense:</strong> ${v.reason}<br/>• <strong>Base Fine:</strong> Rs. ${v.baseFine}<br/>• <strong>Due By:</strong> ${formatTimeStr(v.dueAt)}<br/>${v.lateFee ? `• <strong style="color:#f43f5e;">Late Fee:</strong> +Rs. ${v.lateFee}<br/>` : ''}• <strong>Total:</strong> <strong style="color:#38bdf8;">Rs. ${tot}</strong><br/><br/>${v.paid ? `<span style="color:#10b981;font-weight:700;">✅ PAID (${v.paidTimely ? 'Timely' : 'Late'})</span>` : `<span style="color:#94a3b8;font-size:0.69rem;">Pay: https://pay.parkpulse.pk/c/${v.id}</span>`}`;
+      document.getElementById('smsActionArea').innerHTML = v.paid ? `<div style="text-align:center;font-size:0.74rem;color:#10b981;font-weight:700;padding:7px;">Payment Verified</div>` : `<button class="btn-gold" style="padding:9px;font-size:0.75rem;" onclick="simulateDriverPayment(${v.id})">📱 Simulate Driver Paying Online (Rs. ${tot})</button>`;
+      document.getElementById('smsModal').classList.add('show');
+    }
+    function simulateDriverPayment(id) {
+      checkAllLateFees(); const m = getMall(), v = m.violations.find(f => f.id === id); if (!v || v.paid) return;
+      const tot = v.baseFine + v.lateFee; v.paid = true; v.paidTimely = (v.lateFee === 0); m.revenue += tot; m.onlineFineRev += tot;
+      document.getElementById('smsModal').classList.remove('show'); playBeep(760, 0.09);
+      addMallFeed(`PAID: ${v.phone} cleared Challan #${v.id} (Rs.${tot})`, 'in');
+      logAudit('FINE PAID', `${v.plate} (#${v.id})`, `Driver paid Rs.${tot} online (${v.paidTimely ? 'Timely' : 'Late'})`);
+      showToast(`✅ Payment of Rs. ${tot} verified!`); renderAll();
+    }
+
+    function formatCNIC(el) { let d = el.value.replace(/\D/g, '').slice(0, 13); if (d.length > 12) d = `${d.slice(0,5)}-${d.slice(5,12)}-${d.slice(12)}`; else if (d.length > 5) d = `${d.slice(0,5)}-${d.slice(5)}`; el.value = d; }
+    function formatPhone(el) { let d = el.value.replace(/\D/g, '').slice(0, 11); if (d.length > 4) d = `${d.slice(0,4)}-${d.slice(4)}`; el.value = d; }
+    function updatePlateLive() { document.getElementById('platePreview').textContent = document.getElementById('inPlate').value.trim().toUpperCase() || 'ICT-000'; }
+
+    async function checkInVehicle() {
+      const m = getMall(), plate = document.getElementById('inPlate').value.trim().toUpperCase().replace(/\s+/g, '');
+      const cnic = document.getElementById('inCnic').value.trim(), phone = document.getElementById('inPhone').value.trim();
+      const driver = document.getElementById('inDriver').value.trim() || 'Walk-in Driver';
+      const vehType = document.getElementById('inVehType').value, profile = document.getElementById('inDriverProfile').value, zone = document.getElementById('inZone').value;
+      if (!plate || cnic.length < 15 || phone.length < 12) return showToast('Enter valid Plate, 13-digit CNIC, and 11-digit Phone.');
+      if (m.slots.some(s => s.occupied && s.plate === plate)) return showToast(`${plate} is already parked here!`);
+
+      let bay;
+      if (backendOnline) {
+        if (plate.length > 15) return showToast('Plate must be 15 characters or fewer.');
+        const r = await api(m.id, 1, [plate, zone, VEH_CODE[vehType]]);
+        const line = (r.output && r.output[0]) || '';
+        if (!line.startsWith('OK|')) return showToast(line === 'ERR|FULL' ? 'Selected wing is full!' : line === 'ERR|ALREADY_PARKED' ? `${plate} is already parked here!` : '⚠️ MASM backend error. Is app.py running?');
+        const [, slotId, ticket] = line.split('|');
+        bay = m.slots[+slotId - 1];
+        Object.assign(bay, { occupied: true, plate, cnic, phone, driverName: driver, driverProfile: profile, vehType, ticketId: +ticket, hours: 0, entryTimestamp: getVirtualNow(), processedBy: currentUser.username });
+        extFor(m.id).meta[ticket] = { driverName: driver, driverProfile: profile, cnic, phone, processedBy: currentUser.username, entryTimestamp: bay.entryTimestamp }; saveExt();
+      } else {
+        bay = m.slots.find(s => s.zoneCode === zone && !s.occupied); if (!bay) return showToast('Selected wing is full!');
+        bay.occupied = true; bay.plate = plate; bay.cnic = cnic; bay.phone = phone; bay.driverName = driver;
+        bay.driverProfile = profile; bay.vehType = vehType; bay.ticketId = globalTicketSeq++; bay.entryTimestamp = getVirtualNow(); bay.processedBy = currentUser.username;
+      }
+      afterCheckIn(m, bay, zone, profile, driver, vehType, plate);
+    }
+
+    function afterCheckIn(m, bay, zone, profile, driver, vehType, plate) {
+      let autoViol = null;
+      if (zone === '4' && profile === 'MALE') autoViol = 'MALE_IN_FEMALE';
+      else if (zone === '3' && profile !== 'DISABLED') autoViol = 'UNAUTH_DISABLED';
+      else if (zone === '2' && profile !== 'SENIOR') autoViol = 'UNAUTH_SENIOR';
+
+      ['inPlate', 'inCnic', 'inPhone', 'inDriver'].forEach(i => document.getElementById(i).value = '');
+      document.getElementById('platePreview').textContent = 'ICT-000';
+      foundBayId = bay.id; setFloor(bay.floor); animateGate('boomEntry');
+      addMallFeed(`IN ${plate} (${vehType}) → ${bay.floor} Bay #${bay.id}`, 'in');
+      logAudit('CHECK-IN', `${plate} (Bay #${bay.id})`, `${VEH_LABELS[vehType]} • ${driver} • ${bay.zoneName}`);
+      if (autoViol) issueViolation(bay, autoViol); else { playBeep(720, 0.09); renderAll(); }
+
+      const rows = [['TICKET', `#${bay.ticketId}`], ['MALL', m.name], ['BAY', `${bay.floor} #${bay.id}`], ['PLATE', `${bay.plate} (${bay.vehType})`], ['DRIVER', `${bay.driverName} (${profile})`], ['PHONE', bay.phone], ['ENTRY', formatTimeStr(bay.entryTimestamp)], ['OPERATOR', currentUser.username]];
+      if (autoViol) rows.push(['⚠️ SMS CHALLAN', `Rs.${VIOLATION_CATALOG[autoViol].amount} → ${bay.phone}`]);
+      showReceipt(autoViol ? 'ENTRY PASS + SMS CHALLAN' : 'PARKPULSE ENTRY PASS', rows, bay.ticketId);
+    }
+
+    function quickCheckout() {
+      const q = document.getElementById('outQuery').value.trim().toUpperCase(); if (!q) return showToast('Enter Ticket, Plate, CNIC, or Phone.');
+      const bay = getMall().slots.find(s => s.occupied && (s.ticketId.toString() === q || s.plate === q || s.cnic === q || s.phone === q));
+      if (!bay) return showToast('No active vehicle matched.');
+      document.getElementById('outQuery').value = ''; completeCheckout(bay.id);
+    }
+
+    async function completeCheckout(bayId) {
+      checkAllLateFees(); const m = getMall(), bay = m.slots[bayId - 1]; if (!bay || !bay.occupied || bay._busy) return;
+      bay._busy = true;
+      try {
+        const exitTs = getVirtualNow(), el = getElapsedInfo(bay.entryTimestamp, bay.vehType, bay.hours);
+        const unpaid = getUnpaidFines(m, bay.plate); let fineSum = 0, lateSum = 0;
+        unpaid.forEach(f => { fineSum += f.baseFine; lateSum += f.lateFee; });
+        let parkingFee = el.fee, total = el.fee + fineSum + lateSum;
+
+        if (backendOnline) {
+          // MASM bills the parking hours; unpaid challans + late fees are added as a fine just before exit.
+          if (fineSum + lateSum > 0) {
+            const rf = await api(m.id, 8, [bay.id, fineSum + lateSum]);
+            if (!(rf.output && rf.output[0] || '').startsWith('OK|')) return showToast('⚠️ Backend rejected the fine update.');
+          }
+          const rx = await api(m.id, 2, [bay.ticketId]);
+          const p = ((rx.output && rx.output[0]) || '').split('|');
+          if (p[0] !== 'OK') return showToast('⚠️ Backend could not complete checkout.');
+          parkingFee = +p[4]; total = +p[6];                       // OK|slot|plate|hours|baseFee|fine|total
+          delete extFor(m.id).meta[bay.ticketId];
+        }
+        unpaid.forEach(f => { f.paid = true; f.paidTimely = (f.lateFee === 0); });
+        if (!backendOnline) m.revenue += total;
+
+        const rec = { ticketId: bay.ticketId, bayId: bay.id, plate: bay.plate, vehType: bay.vehType, driverName: bay.driverName, cnic: bay.cnic, phone: bay.phone, entryStr: formatTimeStr(bay.entryTimestamp), exitStr: formatTimeStr(exitTs), durStr: el.str, clearedBy: currentUser.username, fee: total };
+        m.exitHistory.unshift(rec);
+        clearSlot(bay); foundBayId = null;
+        if (backendOnline) { try { await syncMall(m.id); } catch (e) {} }
+
+        document.getElementById('inspectorModal').classList.remove('show'); animateGate('boomExit'); playBeep(480, 0.11);
+        addMallFeed(`OUT ${rec.plate} ← Bay #${rec.bayId} | Rs.${total}`, 'out');
+        logAudit('CHECK-OUT', `${rec.plate} (Bay #${rec.bayId})`, `Settled Rs.${total} (${rec.durStr})`);
+        renderAll();
+
+        const rows = [['TICKET', `#${rec.ticketId}`], ['MALL', m.name], ['BAY', `#${rec.bayId}`], ['PLATE', `${rec.plate} (${rec.driverName})`], ['TIME', `${rec.entryStr} → ${rec.exitStr}`], ['PARKING', `Rs.${parkingFee}`]];
+        if (fineSum) rows.push(['FINES', `Rs.${fineSum}`]); if (lateSum) rows.push(['LATE FEE', `Rs.${lateSum}`]);
+        rows.push(['TOTAL PAID', `Rs.${total}`], ['CLEARED BY', currentUser.username]);
+        showReceipt('PAID EXIT RECEIPT', rows, rec.ticketId);
+      } finally { bay._busy = false; }
+    }
+
+    // ================= RENDER UI =================
+    function vehicleSVG(t, up) {
+      const c = CAR_COLORS[t] || '#e2e8f0', r = up ? 'rotate(180 16 24)' : '';
+      if (t === 'BIKE') return `<svg width="24" height="38" viewBox="0 0 32 48"><g transform="${r}"><rect x="13" y="4" width="6" height="40" rx="3" fill="${c}"/><rect x="7" y="13" width="18" height="3" rx="1.5" fill="#cbd5e1"/><rect x="12" y="21" width="8" height="12" rx="3" fill="#0f172a"/><circle cx="16" cy="43" r="2.5" fill="#fef08a"/></g></svg>`;
+      if (t === 'SUV') return `<svg width="27" height="42" viewBox="0 0 32 48"><g transform="${r}"><rect x="2" y="2" width="28" height="44" rx="5" fill="${c}"/><rect x="5" y="10" width="22" height="10" rx="2" fill="#0f172a" opacity="0.88"/><rect x="6" y="24" width="20" height="14" rx="2" fill="#0f172a" opacity="0.45"/><rect x="5" y="43" width="6" height="2" fill="#fef08a"/><rect x="21" y="43" width="6" height="2" fill="#fef08a"/></g></svg>`;
+      return `<svg width="25" height="40" viewBox="0 0 32 48"><g transform="${r}"><rect x="4" y="3" width="24" height="42" rx="8" fill="${c}"/><rect x="7" y="11" width="18" height="9" rx="2.5" fill="#0f172a" opacity="0.88"/><rect x="8" y="30" width="16" height="6" rx="2" fill="#0f172a" opacity="0.72"/>${t === 'EV' ? '<text x="16" y="27" text-anchor="middle" font-size="8" fill="#080a0f" font-weight="bold">⚡</text>' : ''}</g></svg>`;
+    }
+    function buildBayCard(s, up = false) {
+      const d = document.createElement('div'), m = getMall();
+      const info = s.occupied ? getElapsedInfo(s.entryTimestamp, s.vehType, s.hours) : null;
+      const hasV = s.occupied && getUnpaidFines(m, s.plate).length > 0;
+      d.className = `bay ${s.occupied ? 'occupied' : 'free'} ${hasV ? 'violated' : (info && info.isOverstay ? 'overstay' : '')} ${up ? 'facing-up' : ''} ${foundBayId === s.id ? 'found' : ''}`;
+      if (s.occupied) {
+        d.onclick = () => openInspector(s.id);
+        d.innerHTML = `${hasV ? '<div class="viol-flag">!</div>' : ''}<div style="width:100%;display:flex;justify-content:space-between;align-items:center;"><span class="bay-id">#${s.id}</span><span class="led"></span></div>${vehicleSVG(s.vehType, up)}<div class="bay-plate">${s.plate}</div>`;
+      } else {
+        d.onclick = () => { document.getElementById('inZone').value = s.zoneCode; document.getElementById('inPlate').focus(); showToast(`Selected ${s.zoneName} (${s.floor})`); };
+        d.innerHTML = `<div style="width:100%;display:flex;justify-content:space-between;align-items:center;"><span class="bay-id">#${s.id}</span><span class="led"></span></div><span style="font-size:0.59rem;font-weight:800;color:rgba(16,185,129,0.85);">FREE</span><span style="font-size:0.52rem;color:var(--text-muted);">${s.floor}</span>`;
+      }
+      return d;
+    }
+    function renderFloorPlan() {
+      const m = getMall(), ms = currentFloor === 'B1' ? 1 : 41, ps = currentFloor === 'B1' ? 81 : 91;
+      document.getElementById('prioTitle').textContent = currentFloor === 'B1' ? 'SENIOR (81–90)' : 'DISABLED (91–100)';
+      ['row1', 'row2', 'row3', 'row4'].forEach((r, idx) => { const el = document.getElementById(r); el.innerHTML = ''; for (let i = 0; i < 10; i++) el.appendChild(buildBayCard(m.slots[ms + idx * 10 + i - 1], idx === 1 || idx === 3)); });
+      const p = document.getElementById('priorityBays'); p.innerHTML = '';
+      for (let i = 0; i < 10; i++) p.appendChild(buildBayCard(m.slots[ps + i - 1], false));
+    }
+    function openInspector(id) {
+      checkAllLateFees(); const m = getMall(), s = m.slots[id - 1]; if (!s || !s.occupied) return;
+      const el = getElapsedInfo(s.entryTimestamp, s.vehType, s.hours), fSum = getUnpaidFines(m, s.plate).reduce((a, f) => a + f.baseFine + f.lateFee, 0);
+      document.getElementById('inspTitle').textContent = `${m.name} • BAY #${s.id}`;
+      document.getElementById('inspStatus').textContent = fSum ? 'VIOLATION ACTIVE' : (el.isOverstay ? 'OVERSTAY' : 'OCCUPIED');
+      document.getElementById('inspBody').innerHTML = `
+        <div class="info-row"><span style="color:var(--text-muted);">Ticket / Operator</span><strong class="mono">#${s.ticketId} (${s.processedBy})</strong></div>
+        <div class="info-row"><span style="color:var(--text-muted);">Plate & Type</span><strong class="mono" style="color:var(--gold-bright);">${s.plate} • ${VEH_LABELS[s.vehType]}</strong></div>
+        <div class="info-row"><span style="color:var(--text-muted);">Driver & Profile</span><strong>${s.driverName} (${s.driverProfile})</strong></div>
+        <div class="info-row"><span style="color:var(--text-muted);">CNIC / Phone</span><strong class="mono">${s.cnic} • ${s.phone}</strong></div>
+        <div class="info-row"><span style="color:var(--text-muted);">Entry / Elapsed</span><strong class="mono">${formatTimeStr(s.entryTimestamp)} (${el.str})</strong></div>
+        <div class="info-row"><span style="color:var(--text-muted);">Unpaid SMS Fines</span><strong class="mono" style="color:${fSum ? 'var(--crimson)' : 'var(--emerald)'};">Rs. ${fSum}</strong></div>
+        <div class="info-row"><span style="color:var(--text-muted);">Total Due at Exit</span><strong class="mono" style="color:var(--gold-bright);">Rs. ${el.fee + fSum}</strong></div>`;
+      document.getElementById('issueFineBtn').onclick = () => { issueViolation(s, document.getElementById('manualViolType').value); openInspector(s.id); };
+      document.getElementById('inspExitBtn').onclick = () => completeCheckout(s.id);
+      document.getElementById('inspectorModal').classList.add('show');
+    }
+
+    function renderActiveTable() {
+      const m = getMall(); document.getElementById('activeTableMall').textContent = `${m.name} (${m.city})`;
+      const act = m.slots.filter(s => s.occupied);
+      if (activeSortKey === 'id') act.sort((a, b) => a.id - b.id);
+      if (activeSortKey === 'ticket') act.sort((a, b) => a.ticketId - b.ticketId);
+      if (activeSortKey === 'duration') act.sort((a, b) => a.entryTimestamp - b.entryTimestamp);
+      document.getElementById('activeTableBody').innerHTML = act.map(s => {
+        const el = getElapsedInfo(s.entryTimestamp, s.vehType, s.hours), fSum = getUnpaidFines(m, s.plate).reduce((a, f) => a + f.baseFine + f.lateFee, 0);
+        return `<tr><td class="mono"><strong>#${s.id}</strong> (${s.floor})</td><td class="mono">#${s.ticketId}</td><td><strong class="mono">${s.plate}</strong> <span class="badge" style="background:rgba(148,163,184,0.16);">${s.vehType}</span></td><td>${s.driverName}<br/><span class="mono" style="font-size:0.66rem;color:var(--text-muted);">${s.cnic} • ${s.phone}</span></td><td class="mono" style="color:var(--cyan);font-size:0.72rem;">${s.processedBy}</td><td class="mono">${formatTimeStr(s.entryTimestamp)}</td><td class="mono" style="color:${el.isOverstay ? 'var(--amber)' : 'var(--emerald)'};font-weight:700;">${el.str}</td><td class="mono" style="color:${fSum ? 'var(--crimson)' : 'var(--text-muted)'};font-weight:700;">Rs.${fSum}</td><td class="mono" style="color:var(--gold-bright);font-weight:700;">Rs.${el.fee + fSum}</td><td><button class="btn-mini" onclick="openInspector(${s.id})">Inspect</button></td></tr>`;
+      }).join('') || '<tr><td colspan="10" style="text-align:center;color:var(--text-muted);padding:18px;">No vehicles parked.</td></tr>';
+    }
+    function renderViolationsTable() {
+      const m = getMall(); document.getElementById('violTableMall').textContent = `${m.name} (${m.city})`;
+      document.getElementById('violationsTableBody').innerHTML = m.violations.map(v => {
+        const tot = v.baseFine + v.lateFee;
+        const st = v.paid ? `<span class="badge" style="background:${v.paidTimely ? 'var(--emerald-bg);color:var(--emerald)' : 'rgba(245,158,11,0.16);color:var(--amber)'};">${v.paidTimely ? 'PAID (TIMELY)' : 'PAID (LATE)'}</span>` : (v.lateFee ? `<span class="badge" style="background:var(--crimson-bg);color:var(--crimson);">OVERDUE • LATE</span>` : `<span class="badge" style="background:rgba(6,182,212,0.15);color:var(--cyan);">SMS SENT</span>`);
+        return `<tr><td class="mono"><strong>#${v.id}</strong></td><td class="mono">Bay #${v.bayId}<br/><strong>${v.plate}</strong></td><td>${v.driverName}<br/><span class="mono" style="font-size:0.66rem;color:var(--cyan);">${v.phone}</span></td><td><strong>${v.reason}</strong></td><td class="mono">Rs.${v.baseFine}</td><td class="mono">${formatTimeStr(v.dueAt)}</td><td class="mono" style="color:${v.lateFee ? 'var(--crimson)' : 'var(--text-muted)'};font-weight:700;">+Rs.${v.lateFee}</td><td>${st}</td><td class="mono" style="color:var(--gold-bright);font-weight:800;">Rs.${tot}</td><td><button class="btn-sms" onclick="openSmsPreview(${v.id})">📱 SMS</button></td></tr>`;
+      }).join('') || '<tr><td colspan="10" style="text-align:center;color:var(--text-muted);padding:18px;">No violations.</td></tr>';
+    }
+    function renderHistoryTable() {
+      const m = getMall(); document.getElementById('histTableMall').textContent = `${m.name} (${m.city})`;
+      document.getElementById('historyTableBody').innerHTML = m.exitHistory.map(h => `<tr><td class="mono">#${h.ticketId}</td><td class="mono">#${h.bayId}</td><td><strong class="mono">${h.plate}</strong> (${h.vehType})</td><td>${h.driverName}<br/><span class="mono" style="font-size:0.66rem;color:var(--text-muted);">${h.cnic} • ${h.phone}</span></td><td class="mono" style="font-size:0.7rem;">${h.entryStr}<br/>→ ${h.exitStr}</td><td class="mono">${h.durStr}</td><td class="mono" style="color:var(--cyan);font-size:0.72rem;">${h.clearedBy}</td><td class="mono" style="color:var(--emerald);font-weight:700;">Rs.${h.fee}</td></tr>`).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:18px;">No exits yet.</td></tr>';
+    }
+    function renderAuditTable() {
+      const cf = document.getElementById('auditCityFilter').value, q = document.getElementById('auditSearch').value.trim().toLowerCase();
+      const rows = staffAuditLog.filter(a => (cf === 'ALL' || a.city === cf) && (!q || a.staff.toLowerCase().includes(q) || a.shift.toLowerCase().includes(q) || a.target.toLowerCase().includes(q) || a.mallName.toLowerCase().includes(q)));
+      document.getElementById('auditTableBody').innerHTML = rows.map(a => `<tr><td class="mono">${a.time}</td><td class="mono" style="color:var(--gold-bright);font-weight:700;">${a.staff}</td><td><span class="badge" style="background:${a.role === 'Admin' ? 'rgba(212,175,55,0.18);color:var(--gold-bright)' : 'rgba(6,182,212,0.15);color:var(--cyan)'};">${a.role}</span><br/><span style="font-size:0.67rem;color:var(--text-muted);">${a.shift}</span></td><td><strong>${a.mallName}</strong><br/><span style="font-size:0.67rem;color:var(--text-muted);">${a.city}</span></td><td><span class="badge" style="background:rgba(255,255,255,0.08);">${a.action}</span></td><td class="mono">${a.target}</td><td style="font-size:0.72rem;color:var(--text-muted);">${a.details}</td></tr>`).join('');
+    }
+    function renderAnalytics() {
+      const m = getMall();
+      const wings = [{ c: '1', l: 'Male (B1)', t: 40, col: '#38bdf8' }, { c: '4', l: 'Female (B2)', t: 40, col: '#ec4899' }, { c: '2', l: 'Senior (B1)', t: 10, col: '#f59e0b' }, { c: '3', l: 'Disabled (B2)', t: 10, col: '#8b5cf6' }];
+      document.getElementById('wingAnalytics').innerHTML = wings.map(w => { const u = m.slots.filter(s => s.zoneCode === w.c && s.occupied).length; return `<div class="meter-row"><div class="meter-top"><span>${w.l}</span><strong class="mono">${u}/${w.t}</strong></div><div class="meter-track"><div class="meter-fill" style="width:${Math.round(u/w.t*100)}%;background:${w.col};"></div></div></div>`; }).join('');
+      document.getElementById('networkAnalytics').innerHTML = Object.values(mallStates).map(ms => `<div class="info-row"><span><strong>${ms.name}</strong> <small style="color:var(--text-muted);">(${ms.city})</small></span><strong class="mono">${ms.slots.filter(s=>s.occupied).length}/100 • <span style="color:var(--gold-bright);">Rs.${ms.revenue}</span></strong></div>`).join('');
+      const act = m.slots.filter(s => s.occupied), tot = Math.max(1, act.length);
+      document.getElementById('fleetAnalytics').innerHTML = Object.keys(RATES).map(t => { const c = act.filter(s => s.vehType === t).length; return `<div class="meter-row"><div class="meter-top"><span>${VEH_LABELS[t]}</span><strong class="mono">${c}</strong></div><div class="meter-track"><div class="meter-fill" style="width:${Math.round(c/tot*100)}%;background:${CAR_COLORS[t]};"></div></div></div>`; }).join('');
+    }
+    function updateKPIs() {
+      const m = getMall(), act = m.slots.filter(s => s.occupied), unp = m.violations.filter(v => !v.paid);
+      document.getElementById('kpiOccupied').textContent = act.length; document.getElementById('kpiPct').textContent = `${act.length}% / 100`;
+      document.getElementById('kpiFree').textContent = 100 - act.length; document.getElementById('kpiViolations').textContent = unp.length;
+      document.getElementById('kpiOverdueTag').textContent = `${unp.filter(v => v.lateFee > 0).length} Overdue`;
+      document.getElementById('kpiOverstay').textContent = act.filter(s => getElapsedInfo(s.entryTimestamp, s.vehType, s.hours).isOverstay).length;
+      document.getElementById('kpiRevenue').textContent = `Rs. ${m.revenue}`;
+      document.getElementById('tabActiveCount').textContent = act.length; document.getElementById('tabViolCount').textContent = unp.length;
+      document.getElementById('tabHistCount').textContent = m.exitHistory.length; document.getElementById('tabAuditCount').textContent = staffAuditLog.length;
+    }
+    function renderAll() { persistMall(getMall()); checkAllLateFees(); updateKPIs(); renderFloorPlan(); renderFeed(); renderActiveTable(); renderViolationsTable(); if (currentUser && currentUser.role === 'admin') { renderHistoryTable(); renderAuditTable(); renderAnalytics(); } }
+
+    // ================= CHATBOT =================
+    function toggleChat() { document.getElementById('chatWidget').classList.toggle('open'); }
+    function initChatGreeting() { document.getElementById('chatBody').innerHTML = ''; appendChat('bot', `Hi <strong>${currentUser.name}</strong>! Ask me about free slots, locate any plate across all 30 Islamabad & Rawalpindi malls, or check revenue & violations.`); }
+    function appendChat(s, h) { const b = document.getElementById('chatBody'), d = document.createElement('div'); d.className = `chat-msg ${s}`; d.innerHTML = h; b.appendChild(d); b.scrollTop = b.scrollHeight; }
+    function sendChatPreset(t) { document.getElementById('chatInput').value = t; sendChat(); }
+    function sendChat() { const i = document.getElementById('chatInput'), q = i.value.trim(); if (!q) return; i.value = ''; appendChat('user', q); setTimeout(() => appendChat('bot', generateBotReply(q)), 160); }
+    function generateBotReply(rawQ) {
+      const q = rawQ.toLowerCase(), all = Object.values(mallStates);
+      const pm = rawQ.toUpperCase().match(/[A-Z]{2,4}-\d{2,4}/);
+      if (pm || q.includes('where is') || q.includes('find ')) {
+        const tok = pm ? pm[0] : rawQ.split(' ').pop().replace(/[?]/g, '').toUpperCase();
+        for (const ms of all) { const hit = ms.slots.find(s => s.occupied && (s.plate.includes(tok) || s.cnic.includes(tok) || s.phone.includes(tok))); if (hit) return `🚘 Found <strong>${hit.plate}</strong> at <strong>${ms.name} (${ms.city})</strong> — <strong>${hit.floor}, Bay #${hit.id}</strong> (${hit.zoneName}).`; }
+        if (pm) return `Searched all 30 Twin Cities malls — <strong>${pm[0]}</strong> is not currently parked.`;
+      }
+      const mall = all.find(ms => q.includes(ms.id) || q.includes(ms.name.toLowerCase().split(' (')[0].replace('the ', ''))) || getMall();
+      if (q.includes('malls in islamabad')) return `🏙️ <strong>Islamabad (${MALL_DIRECTORY.Islamabad.length} Malls):</strong><br/>` + MALL_DIRECTORY.Islamabad.map(m => `• ${m.name}`).join('<br/>');
+      if (q.includes('malls in rawalpindi') || q.includes('pindi')) return `🏙️ <strong>Rawalpindi (${MALL_DIRECTORY.Rawalpindi.length} Malls):</strong><br/>` + MALL_DIRECTORY.Rawalpindi.map(m => `• ${m.name}`).join('<br/>');
+      if (q.includes('revenue')) return q.includes('total') ? `💰 Network revenue across 30 malls: <strong>Rs. ${all.reduce((a, m) => a + m.revenue, 0).toLocaleString()}</strong>.` : `💰 Revenue at <strong>${mall.name}</strong>: <strong>Rs. ${mall.revenue.toLocaleString()}</strong>.`;
+      if (q.includes('violation') || q.includes('fine')) { const u = all.flatMap(ms => ms.violations.filter(v => !v.paid).map(v => ({ ...v, mall: ms.name }))); return u.length ? `🚨 <strong>${u.length} unpaid violation(s):</strong><br/>` + u.slice(0, 5).map(v => `• <strong>${v.plate}</strong> @ ${v.mall} (Rs.${v.baseFine + v.lateFee})`).join('<br/>') : `✅ Zero unpaid violations!`; }
+      if (q.includes('slot') || q.includes('free') || q.includes('female') || q.includes('male')) {
+        const cf = c => mall.slots.filter(s => s.zoneCode === c && !s.occupied).length;
+        if (q.includes('female')) return `🅿️ <strong>${mall.name}</strong> has <strong>${cf('4')}/40</strong> Female bays free (B2).`;
+        return `🅿️ <strong>${mall.name}</strong>: <strong>${mall.slots.filter(s => !s.occupied).length}/100</strong> free (Male ${cf('1')}, Female ${cf('4')}, Senior ${cf('2')}, Disabled ${cf('3')}).`;
+      }
+      return `Try: <em>"Free female slots in Centaurus"</em>, <em>"Where is ICT-402?"</em>, <em>"Malls in Rawalpindi"</em>, or <em>"Unpaid violations"</em>.`;
+    }
+
+    // ================= UTILS =================
+    function switchView(v, b) { if (currentUser && currentUser.role !== 'admin' && ['history', 'audit', 'analytics'].includes(v)) return; document.querySelectorAll('.view-section').forEach(x => x.classList.remove('active')); document.getElementById(`view-${v}`).classList.add('active'); document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active')); if (b) b.classList.add('active'); renderAll(); }
+    function setFloor(f) { currentFloor = f; document.getElementById('tabB1').classList.toggle('active', f === 'B1'); document.getElementById('tabB2').classList.toggle('active', f === 'B2'); renderFloorPlan(); }
+    function sortActive(k) { activeSortKey = k; renderActiveTable(); }
+    function searchOnMap() { const q = document.getElementById('mapSearch').value.trim().toUpperCase(); if (!q) { foundBayId = null; renderFloorPlan(); return; } const h = getMall().slots.find(s => s.id.toString() === q || (s.occupied && (s.plate.includes(q) || s.cnic.includes(q) || s.phone.includes(q) || s.ticketId.toString() === q))); if (h) { foundBayId = h.id; setFloor(h.floor); } }
+    function advanceDemoHour() { demoTimeOffsetMs += 3600000; playBeep(880, 0.07); if (backendOnline) Promise.allSettled(Object.keys(mallStates).map(id => api(id, 7))).then(() => syncMall(currentMallId)).then(() => renderAll()).catch(() => {}); const t = checkAllLateFees(); showToast(t ? '⏩ +1 Hr! Overdue challans now include +Rs. 300 Late Fee!' : '⏩ +1 Hour added!'); applyTheme(); renderAll(); }
+    function animateGate(id) { const a = document.getElementById(id); if (a) { a.classList.add('open'); setTimeout(() => a.classList.remove('open'), 1700); } }
+    function showReceipt(t, rows, c) { document.getElementById('recTitle').textContent = t; document.getElementById('recMallSub').textContent = `${getMall().name} • ${getMall().city}`; document.getElementById('recRows').innerHTML = rows.map(r => `<div class="receipt-row"><span style="color:#64748b;">${r[0]}</span><strong>${r[1]}</strong></div>`).join(''); document.getElementById('recBarcode').innerHTML = (c * 193).toString(2).padStart(26, '1').split('').map(b => `<div style="width:${b === '1' ? '3px' : '1px'};opacity:${b === '1' ? '1' : '0.22'};"></div>`).join(''); document.getElementById('recCode').textContent = `PARKPULSE-${c}`; document.getElementById('receiptModal').classList.add('show'); }
+    function exportCSV() { const m = getMall(), h = ['Ticket,Bay,Plate,Type,Driver,CNIC,Phone,Entry,Exit,Duration,ClearedBy,TotalPKR'], r = m.exitHistory.map(x => `${x.ticketId},${x.bayId},${x.plate},${x.vehType},"${x.driverName}",${x.cnic},${x.phone},"${x.entryStr}","${x.exitStr}",${x.durStr},"${x.clearedBy}",${x.fee}`); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([h.concat(r).join('\n')], { type: 'text/csv' })); a.download = `ParkPulse_${m.id}.csv`; a.click(); }
+    function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2900); }
+
+    applyTheme();
+    initBackend();
+    setInterval(() => {
+      document.getElementById('liveClock').textContent = formatTimeStr(getVirtualNow()); applyTheme();
+      if (currentUser) { const l = checkAllLateFees(); updateKPIs(); if (l || document.getElementById('view-violations').classList.contains('active')) renderViolationsTable(); if (document.getElementById('view-active').classList.contains('active')) renderActiveTable(); }
+    }, 1000);
+  </script>
+</body>
+</html>
