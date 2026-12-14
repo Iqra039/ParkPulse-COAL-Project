@@ -95,8 +95,4 @@ Each response contains an `output` array with the MASM stdout lines. The MASM co
 - The 30 malls are independent through separate state folders; the dashboard calls the bridge for check-in, checkout, +1 Hour and state refresh.
 - No external payment/SMS provider is connected; the website's SMS/payment screens are simulations.
 
-## Viva preparation
-Be ready to explain the `ParkingSlot` structure, array indexing (`index * TYPE ParkingSlot`), category ranges, duplicate search, ticket generation, hourly rate selection, fine accumulation, bubble sort, file persistence, procedures, stack preservation via `USES`, and how Flask sends one line per argument to the executable.
 
-## Academic integrity
-The course brief explicitly warns that AI-generated code you cannot explain may be penalized. Treat this as a scaffold to compile, test and understand with your partner and instructor. Do not submit until every module compiles in your actual lab environment and the behavior is verified.
